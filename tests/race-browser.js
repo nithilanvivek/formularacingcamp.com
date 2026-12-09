@@ -92,6 +92,16 @@ test('CampRace: 2D races, discount-only confetti, both editions and fully offlin
     const requestStart=requests.length;
     await cdp.send('Network.setBlockedURLs',{urls:['http://*','https://*']});
     await cdp.send('Page.navigate',{url:'file://'+downloaded});await until(loaded,'download ready offline');
+    // The offline font-import removal must preserve the following :root rule.
+    // A broken rule made the white Race label invisible until its hover colour.
+    assert.equal(await evaluate('getComputedStyle(document.documentElement).getPropertyValue("--blue").trim()'),'#2457df');
+    await evaluate('document.getElementById("race").scrollIntoView({block:"center"})');
+    await cdp.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+    assert.equal(await evaluate('document.getElementById("race").matches(":hover")'),false);
+    assert.equal(await evaluate('getComputedStyle(document.getElementById("race")).backgroundColor'),'rgb(36, 87, 223)');
+    assert.equal(await evaluate('getComputedStyle(document.getElementById("race")).color'),'rgb(255, 255, 255)');
+    assert.equal(await evaluate('document.querySelector("#race span").textContent'),'Race');
+    await screenshot('offline-ready-before-hover');
     await click('[data-edition="hardcover"]');await evaluate('window.testTicket=285');await click('#race');
     await until(async()=>!(await hidden()),'offline race finishes');
     assert.equal(await evaluate('document.getElementById("result-price").textContent'),'₹519');

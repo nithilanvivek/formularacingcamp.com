@@ -7,7 +7,9 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 let html = read('race.html');
 html = html.replace(/<link rel="canonical"[^>]*>\s*/g, '');
 html = html.replace(/<link rel="icon"[^>]*>/g, '');
-html = html.replace(/<link rel="stylesheet" href="([^\"]+)">/g, (_, file) => '<style>\n' + read(file.slice(1)).replace(/@import url\([^;]+;/g, '') + '\n</style>');
+// Font URLs contain semicolons in their weight lists. Strip through the closing
+// parenthesis, keeping the following :root colour variables intact.
+html = html.replace(/<link rel="stylesheet" href="([^\"]+)">/g, (_, file) => '<style>\n' + read(file.slice(1)).replace(/@import\s+url\([^)]*\)\s*;/gi, '') + '\n</style>');
 html = html.replace(/\s*<script defer src="[^\"]+"><\/script>/g, '');
 html = html.replace(/<a class="download-html"[^>]+>Download HTML<\/a>/, '<span class="offline-label">Offline edition</span>');
 html = html.replace('href="/" class="brand"', 'href="https://www.formularacingcamp.com" class="brand"');
