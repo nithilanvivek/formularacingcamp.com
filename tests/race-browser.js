@@ -15,7 +15,7 @@ async function until(check, label, timeout=15000) {
   throw new Error('Timed out: '+label);
 }
 
-test('CampRace: real ten-second races, both editions/views, download and fully offline replay', {timeout:90000}, async()=>{
+test('CampRace: 2D races, discount-only confetti, both editions and fully offline replay', {timeout:90000}, async()=>{
   let server, session;
   try {
     fs.mkdirSync(output,{recursive:true});
@@ -51,9 +51,8 @@ test('CampRace: real ten-second races, both editions/views, download and fully o
     assert.equal(await evaluate('document.title'),'Camp Race — Race for your price');
     assert.equal(await evaluate('document.querySelectorAll("#grid .grid-car").length'),6);
     assert.equal(await evaluate('window.drawCalls'),0);
-    assert.equal(await evaluate('document.querySelectorAll("[data-view]")[1].getAttribute("aria-pressed")'),'true');
-    await screenshot('desktop-3d-ready');
-    await click('[data-view="2d"]');
+    assert.equal(await evaluate('document.querySelectorAll("[data-view]").length'),0);
+    assert.equal(await evaluate('document.getElementById("view-label").textContent'),'2D · GRANDSTAND SEATS');
     await screenshot('desktop-2d-ready');
     await click('#odds-toggle');assert.match(await evaluate('document.getElementById("odds").textContent'),/19%/);
     const begin=Date.now();await click('#race');await click('#race');
@@ -61,26 +60,28 @@ test('CampRace: real ten-second races, both editions/views, download and fully o
     assert.equal(await hidden(),true);assert.equal(await evaluate('document.getElementById("result-price").textContent'),'');
     assert.equal(await evaluate('Array.from(document.querySelectorAll("[data-edition]")).every(b=>b.disabled)'),true);
     await sleep(1300);await screenshot('desktop-2d-racing');
-    await click('[data-view="3d"]');assert.equal(await evaluate('window.drawCalls'),1);
-    await screenshot('desktop-3d-racing');
     await sleep(Math.max(0,begin+9300-Date.now()));assert.equal(await hidden(),true,'no early price reveal');
     await until(async()=>!(await hidden()),'paperback finish');
     assert.ok(Date.now()-begin>=10000);assert.equal(await evaluate('document.getElementById("result-price").textContent'),'₹299');
     assert.equal(await evaluate('document.activeElement.id'),'again');
+    const confettiVisible=()=>evaluate('Array.from(document.getElementById("confetti").getContext("2d").getImageData(0,0,document.getElementById("confetti").width,document.getElementById("confetti").height).data).some((v,i)=>i%4===3&&v>0)');
+    assert.equal(await confettiVisible(),false,'no confetti at ₹299');
     await screenshot('desktop-result');
     await click('[data-edition="hardcover"]');
-    assert.equal(await evaluate('document.querySelectorAll("#grid .grid-car").length'),7);
+    assert.equal(await evaluate('document.querySelectorAll("#grid .grid-car").length'),6);
+    assert.doesNotMatch(await evaluate('document.getElementById("grid").textContent'),/489/);
     assert.equal(await evaluate('document.getElementById("result-price").textContent'),'');
     await evaluate('window.testTicket=599');await click('#race');await until(async()=>!(await hidden()),'hardcover finish');
     assert.equal(await evaluate('document.getElementById("result-price").textContent'),'FREE');
+    assert.equal(await confettiVisible(),true,'Free celebrates');
     for(const width of [320,375,768]) {
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<600});
-      await click('[data-view="2d"]');await sleep(150);
+      await sleep(150);
       assert.equal(await evaluate('document.documentElement.scrollWidth<=window.innerWidth'),true,'responsive at '+width);
       await screenshot('width-'+width+'-result');
     }
     await cdp.send('Emulation.setDeviceMetricsOverride',{width:375,height:900,deviceScaleFactor:1,mobile:true});
-    await click('[data-edition="paperback"]');await sleep(150);await screenshot('mobile-2d-ready');await click('[data-view="3d"]');await screenshot('mobile-3d-ready');
+    await click('[data-edition="paperback"]');await sleep(150);await screenshot('mobile-2d-ready');
     const {targetInfo}=await cdp.send('Target.getTargetInfo');
     await cdp.send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:output,browserContextId:targetInfo.browserContextId});
     await click('.download-html');
@@ -91,9 +92,10 @@ test('CampRace: real ten-second races, both editions/views, download and fully o
     const requestStart=requests.length;
     await cdp.send('Network.setBlockedURLs',{urls:['http://*','https://*']});
     await cdp.send('Page.navigate',{url:'file://'+downloaded});await until(loaded,'download ready offline');
-    await click('[data-edition="hardcover"]');await click('[data-view="3d"]');await evaluate('window.testTicket=285');await click('#race');
+    await click('[data-edition="hardcover"]');await evaluate('window.testTicket=285');await click('#race');
     await until(async()=>!(await hidden()),'offline race finishes');
     assert.equal(await evaluate('document.getElementById("result-price").textContent'),'₹519');
+    assert.equal(await confettiVisible(),false,'no confetti at ₹519');
     assert.equal(requests.slice(requestStart).some(url=>/^https?:/.test(url)),false,'offline edition makes zero network requests');
     await screenshot('offline-hardcover-519');
     // Reduced-motion preference suppresses the celebration but retains the ten-second race.

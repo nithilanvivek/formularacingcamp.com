@@ -21,7 +21,8 @@ test('CampRace and its offline download carry noindex and stay outside the sitem
 });
 
 test('all draw tickets give exact paperback odds and equal hardcover price odds', () => {
-  for (const [edition, expected] of [['paperback',[114,114,114,114,114,30]], ['hardcover',[95,95,95,95,95,95,30]]]) {
+  assert.deepEqual(model.editions.hardcover,[499,509,519,529,539,'Free']);
+  for (const [edition, expected] of [['paperback',[114,114,114,114,114,30]], ['hardcover',[114,114,114,114,114,30]]]) {
     const counts = model.editions[edition].map(() => 0);
     for (let ticket=0;ticket<600;ticket++) counts[model.choose(edition,ticket)]++;
     assert.deepEqual(counts,expected);
@@ -34,6 +35,11 @@ test('secure draw rejects the biased tail before mapping a ticket', () => {
   const values=[4294967295, 4294966800, 569];
   assert.equal(model.draw({getRandomValues: array => {array[0]=values.shift();}}),569);
   assert.equal(values.length,0);
+});
+
+test('confetti is reserved for prices below the poster price and Free', () => {
+  assert.deepEqual(model.editions.paperback.map(price=>model.shouldCelebrate('paperback',price)),[false,false,false,true,true,true]);
+  assert.deepEqual(model.editions.hardcover.map(price=>model.shouldCelebrate('hardcover',price)),[true,true,false,false,false,true]);
 });
 
 test('every possible winner starts behind, stays monotonic and finishes first at ten seconds', () => {

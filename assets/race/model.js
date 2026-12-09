@@ -5,13 +5,16 @@
   'use strict';
   const editions = Object.freeze({
     paperback: Object.freeze([299, 289, 279, 269, 259, 'Free']),
-    hardcover: Object.freeze([489, 499, 509, 519, 529, 539, 'Free'])
+    hardcover: Object.freeze([499, 509, 519, 529, 539, 'Free'])
   });
   const duration = 10000;
+  function shouldCelebrate(edition, price) {
+    return editions[edition]?.includes(price) && (price === 'Free' || price < (edition === 'paperback' ? 279 : 519));
+  }
   function choose(edition, ticket) {
     if (!editions[edition]) throw new Error('Unknown edition');
     if (!Number.isInteger(ticket) || ticket < 0 || ticket >= 600) throw new Error('Invalid draw');
-    return ticket >= 570 ? editions[edition].length - 1 : Math.floor(ticket / (edition === 'paperback' ? 114 : 95));
+    return ticket >= 570 ? editions[edition].length - 1 : Math.floor(ticket / 114);
   }
   function draw(crypto) {
     // Rejection sampling keeps all 600 tickets equally likely.
@@ -41,5 +44,5 @@
     if (car.index === race.winner) return base * (.91 + .09 * smooth(.55, .96, t)) - offset;
     return base * (.974 - car.grid * .005) - offset + .008 * base * Math.sin(t * 12 + car.phase) * Math.sin(Math.PI * t);
   }
-  return Object.freeze({ editions, duration, choose, draw, createRace, progress, smooth });
+  return Object.freeze({ editions, duration, choose, draw, createRace, progress, smooth, shouldCelebrate });
 });
