@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  <meta name="description" content="A ten-second Formula Racing Camp race to reveal your book price.">
+  <title>Camp Race — Race for your price</title>
+  <link rel="canonical" href="https://www.formularacingcamp.com/race">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/assets/upi/studio.css">
+  <link rel="stylesheet" href="/assets/race/race.css">
+  <script defer src="/assets/race/model.js"></script>
+  <script defer src="/assets/race/race.js"></script>
+</head>
+<body>
+  <header>
+    <a href="/" class="brand"><img src="/assets/site/f1-camp-logo-transparent.webp" alt="Formula Racing Camp"><span>CAMP<span class="light">RACE</span><small>FORMULA RACING CAMP</small></span></a>
+    <div class="header-tools">
+      <nav aria-label="Camp tools"><a href="/upi">Camp Pay</a><a href="/sales">Camp Sales</a></nav>
+      <a class="download-html" href="/assets/race/camp-race-offline.html" download="CampRace.html">Download HTML</a>
+      <div class="view-toggle" role="group" aria-label="Race view"><button type="button" data-view="2d" aria-pressed="false">2D</button><button type="button" data-view="3d" aria-pressed="true">3D</button></div>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div class="eyebrow">A LITTLE RACING SPIRIT. A SPECIAL BOOK PRICE.</div>
+      <h1>Your race.<br><span>Your winning price.</span></h1>
+      <p>Choose your edition. Take it to the track.<br>Ten seconds. One chequered flag. Your price revealed.</p>
+    </div>
+    <section class="race-workspace" aria-label="Book price race">
+      <div class="race-toolbar">
+        <div class="edition-toggle" role="group" aria-label="Book edition"><button type="button" data-edition="paperback" aria-pressed="true">Paperback</button><button type="button" data-edition="hardcover" aria-pressed="false">Hardcover</button></div>
+        <span class="race-badge" id="race-badge">READY ON THE GRID</span>
+      </div>
+      <div class="circuit" id="circuit">
+        <canvas id="track" role="img" aria-label="Formula-style cars on the Camp Circuit. Choose Race to start."></canvas>
+        <div class="track-top"><span><i></i> CAMP CIRCUIT</span><span id="view-label">3D · TRACKSIDE SEATS</span></div>
+        <div class="timing"><span id="phase">READY TO RACE</span><strong id="timer">10.0<small> SEC</small></strong></div>
+        <div class="track-bottom"><span id="track-message">Your grid is ready. Let’s race.</span><span>01 LAP</span></div>
+        <div id="finish" class="finish" hidden>
+          <div class="finish-card"><span class="finish-flag" aria-hidden="true">🏁</span><div class="eyebrow">CHEQUERED FLAG</div><h2 id="result-title">Your winning price</h2><strong id="result-price"></strong><p id="result-detail"></p><button id="again" type="button">Race again</button></div>
+        </div>
+        <canvas id="confetti" aria-hidden="true"></canvas>
+      </div>
+      <div class="race-controls">
+        <div class="grid-info"><span class="eyebrow" id="grid-title">THE PAPERBACK GRID</span><div id="grid" class="grid" aria-label="Cars in this race"></div></div>
+        <button id="race" class="race-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Race</span></button>
+      </div>
+    </section>
+    <div class="race-notes"><p>Every grid has a Free car. The finish reveals your book price.</p><button id="odds-toggle" type="button" aria-expanded="false" aria-controls="odds">How the draw works</button></div>
+    <p id="odds" class="odds" hidden></p>
+    <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+    <noscript><p>Enable JavaScript to run Camp Race.</p></noscript>
+    <footer><span>ONE RACE. YOUR CAMP.</span><span class="updated">Last updated <time datetime="2026-12-09">December 9, 2026</time></span><span>Made for the Formula Racing Camp team.</span></footer>
+  </main>
+</body>
+</html>

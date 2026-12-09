@@ -1,6 +1,8 @@
 {
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "race:build-offline": "node scripts/build-race-offline.js",
+    "test:race-browser": "node --test tests/race-browser.js",
     "browsers:install": "playwright install chromium --only-shell",
     "test:browser": "node --test tests/browser-smoke.js"
   },
