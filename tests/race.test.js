@@ -13,6 +13,9 @@ test('CampRace and its offline download carry noindex and stay outside the sitem
   for(const file of ['race.html','assets/race/camp-race-offline.html']) {
     assert.match(fs.readFileSync(path.join(root,file),'utf8'),/<meta name="robots" content="noindex,/);
   }
+  for(const route of ['/assets/race/camp-race-offline','/assets/race/camp-race-offline.html']) {
+    assert.ok(config.headers.find(rule=>rule.source===route).headers.some(h=>h.key==='Content-Disposition'&&h.value==='attachment; filename="CampRace.html"'));
+  }
   assert.doesNotMatch(fs.readFileSync(path.join(root,'sitemap.xml'),'utf8'),/\/race(?:[<./]|$)/);
   assert.doesNotMatch(fs.readFileSync(path.join(root,'robots.txt'),'utf8'),/Disallow:\s*\/race/);
 });
