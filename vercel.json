@@ -81,6 +81,10 @@
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive, nosnippet" }]
     },
     {
+      "source": "/assets/race/camp-race-offline",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive, nosnippet" }]
+    },
+    {
       "source": "/upi.html",
       "headers": [
         {

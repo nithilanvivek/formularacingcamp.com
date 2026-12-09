@@ -6,7 +6,7 @@ const path = require('node:path');
 
 test('CampRace and its offline download carry noindex and stay outside the sitemap', () => {
   const root=path.resolve(__dirname,'..'),config=require('../vercel.json');
-  for(const route of ['/race','/race.html','/assets/race/camp-race-offline.html']) {
+  for(const route of ['/race','/race.html','/assets/race/camp-race-offline.html','/assets/race/camp-race-offline']) {
     const rule=config.headers.find(rule=>rule.source===route);
     assert.ok(rule?.headers.some(h=>h.key==='X-Robots-Tag'&&/\bnoindex\b/.test(h.value)),route+' HTTP noindex');
   }
