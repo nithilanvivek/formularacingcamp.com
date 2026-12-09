@@ -130,6 +130,8 @@
   }
   function clearResult() {
     $('finish').hidden=true;$('result-price').textContent='';$('result-detail').textContent='';$('announcement').textContent='';
+    $('payment-qr').hidden=true;$('payment-qr').replaceChildren();$('payment-qr').removeAttribute('aria-label');
+    document.querySelector('.finish-card').classList.remove('has-payment');
     particles=[];fx.clearRect(0,0,width,height);
   }
   function startRace() {
@@ -149,6 +151,13 @@
     $('result-price').textContent=price==='Free'?'FREE':'₹'+price;
     $('result-title').textContent=price==='Free'?'You won a free book!':'Your winning price';
     $('result-detail').textContent=edition==='paperback'?'Formula Racing Camp · Paperback':'Formula Racing Camp · Hardcover';
+    const payment=model.paymentURI(edition,price);
+    if(payment) {
+      const qr=qrcode(0,'H');qr.addData(payment);qr.make();
+      $('payment-qr').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true}).replace('<svg','<svg shape-rendering="crispEdges"');
+      $('payment-qr').setAttribute('aria-label','Scan to pay ₹'+price+' to srilatha.tirumale@oksbi');
+      $('payment-qr').hidden=false;document.querySelector('.finish-card').classList.add('has-payment');
+    }
     $('timer').innerHTML='0.0<small> SEC</small>';$('phase').textContent='CHEQUERED FLAG';$('race-badge').textContent='RACE COMPLETE';$('track-message').textContent='Across the line. Your price is ready.';
     $('finish').hidden=false;$('race').disabled=false;$('race').querySelector('span').textContent='Race again';
     document.querySelectorAll('[data-edition]').forEach(button=>button.disabled=false);

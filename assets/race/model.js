@@ -8,6 +8,12 @@
     hardcover: Object.freeze([499, 509, 519, 529, 539, 'Free'])
   });
   const duration = 10000;
+  function paymentURI(edition, price) {
+    if (!editions[edition]?.includes(price)) throw new Error('Invalid payment outcome');
+    if (price === 'Free') return '';
+    const values = { pa:'srilatha.tirumale@oksbi', pn:'Formula Racing Camp', am:price.toFixed(2), cu:'INR', tn:'CampRace '+(edition==='paperback'?'Paperback':'Hardcover') };
+    return 'upi://pay?' + Object.entries(values).map(([key,value])=>key+'='+encodeURIComponent(value)).join('&');
+  }
   function shouldCelebrate(edition, price) {
     return editions[edition]?.includes(price) && (price === 'Free' || price < (edition === 'paperback' ? 279 : 519));
   }
@@ -44,5 +50,5 @@
     if (car.index === race.winner) return base * (.91 + .09 * smooth(.55, .96, t)) - offset;
     return base * (.974 - car.grid * .005) - offset + .008 * base * Math.sin(t * 12 + car.phase) * Math.sin(Math.PI * t);
   }
-  return Object.freeze({ editions, duration, choose, draw, createRace, progress, smooth, shouldCelebrate });
+  return Object.freeze({ editions, duration, choose, draw, createRace, progress, smooth, shouldCelebrate, paymentURI });
 });

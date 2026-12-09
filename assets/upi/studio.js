@@ -6,6 +6,8 @@ let uri = '';
 let svgText = '';
 let revision = 0;
 let logoData = '';
+let exportScope = 'card';
+let paymentDetails = null;
 const logoReady = fetch('/assets/site/f1-camp-logo-transparent.webp')
   .then(response => {
     if (!response.ok) throw new Error('Logo unavailable');
@@ -46,6 +48,7 @@ function invalidate() {
   revision++;
   uri = '';
   svgText = '';
+  paymentDetails = null;
   ['png', 'svg', 'copy'].forEach(id => { $(id).disabled = true; });
   $('status').textContent = 'DETAILS CHANGED';
   $('feedback').textContent = 'Generate a new QR to apply your changes.';
@@ -108,6 +111,7 @@ $('form').onsubmit = async event => {
       ? '₹' + Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : 'Enter amount in your UPI app';
     $('paynote').textContent = note || 'Scan with any UPI-enabled app';
+    paymentDetails = { name, vpa, amount: $('payamount').textContent, note: $('paynote').textContent };
     $('status').textContent = 'READY TO SCAN';
     ['png', 'svg', 'copy'].forEach(id => { $(id).disabled = false; });
     $('feedback').textContent = 'QR generated. Verify the recipient in your UPI app.';
@@ -117,18 +121,83 @@ $('form').onsubmit = async event => {
   }
 };
 
-function download(blob, extension) {
+function escapeXML(value) {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+    .replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
+}
+
+function cardLines(value, size, weight = 'normal') {
+  const context = document.createElement('canvas').getContext('2d');
+  context.font = `${weight} ${size}px Arial, sans-serif`;
+  const segments = typeof Intl.Segmenter === 'function'
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value), item => item.segment)
+    : Array.from(value);
+  const lines = [];
+  let line = '';
+  for (const char of segments) {
+    if (line && context.measureText(line + char).width > 960) {
+      const space = line.lastIndexOf(' ');
+      if (space > 0) { lines.push(line.slice(0, space)); line = line.slice(space + 1); }
+      else { lines.push(line); line = ''; }
+    }
+    line += char;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function makeCardSVG(qrSVG, details) {
+  let y = 225;
+  const text = (value, size, leading, color, weight = 'normal') => cardLines(value, size, weight).map(line => {
+    const result = `<text x="600" y="${y}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${size}" font-weight="${weight}" fill="${color}">${escapeXML(line)}</text>`;
+    y += leading;
+    return result;
+  }).join('');
+  const name = text(details.name, 56, 68, '#151c35', 'bold');
+  y += 12;
+  const vpa = text(details.vpa, 30, 40, '#747b8c');
+  y += 20;
+  const qr = qrSVG.replace('width="1200" height="1200"', `x="150" y="${y}" width="900" height="900"`);
+  y += 960;
+  const amount = text(details.amount, 52, 64, '#151c35', 'bold');
+  y += 8;
+  const note = text(details.note, 32, 44, '#747b8c');
+  y += 20;
+  const lineY = y, footerY = y + 58, height = y + 112;
+  const logo = logoData ? `<image href="${logoData}" x="80" y="76" width="68" height="68"/>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${height}" viewBox="0 0 1200 ${height}" role="img" aria-label="UPI payment card"><rect width="1200" height="${height}" fill="#eff2f8"/><rect x="28" y="28" width="1144" height="${height - 56}" rx="38" fill="white" stroke="#e5e8ee" stroke-width="3"/>${logo}<text x="${logoData ? 174 : 80}" y="122" font-family="Arial, sans-serif" font-size="28" font-weight="bold" letter-spacing="2" fill="#151c35">FORMULA RACING CAMP</text>${name}${vpa}${qr}${amount}${note}<path d="M90 ${lineY}H1110" stroke="#e5e8ef" stroke-width="3"/><text x="90" y="${footerY}" font-family="Arial, sans-serif" font-size="38" font-weight="bold" font-style="italic" fill="#49546c">UPI</text><text x="1110" y="${footerY}" text-anchor="end" font-family="Arial, sans-serif" font-size="26" letter-spacing="3" fill="#747b8c">SCAN TO PAY</text></svg>`;
+}
+
+document.querySelectorAll('[data-export-scope]').forEach(button => {
+  button.onclick = () => {
+    exportScope = button.dataset.exportScope;
+    document.querySelectorAll('[data-export-scope]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+    $('export-hint').textContent = exportScope === 'card'
+      ? 'Camp branding, payee details, amount, note and QR.'
+      : 'Just the square QR, with a white scanning border.';
+  };
+});
+
+function download(blob, extension, scope) {
   const url = URL.createObjectURL(blob), anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = 'camp-upi-qr.' + extension;
+  anchor.download = (scope === 'card' ? 'camp-upi-card.' : 'camp-upi-qr.') + extension;
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-$('svg').onclick = () => download(new Blob([svgText], { type: 'image/svg+xml' }), 'svg');
-$('png').onclick = async () => {
-  const source = svgText, currentRevision = revision;
+async function exportImage(extension) {
+  const qr = svgText, details = paymentDetails, scope = exportScope, currentRevision = revision;
+  if (!qr || !details) return;
   try {
+    if (scope === 'card') await logoReady;
+    if (currentRevision !== revision) return;
+    const source = scope === 'card' ? makeCardSVG(qr, details) : qr;
+    if (extension === 'svg') {
+      download(new Blob([source], { type: 'image/svg+xml' }), 'svg', scope);
+      $('feedback').textContent = (scope === 'card' ? 'Full card' : 'QR code') + ' SVG downloaded.';
+      return;
+    }
     const img = new Image();
     await new Promise((resolve, reject) => {
       img.onload = resolve;
@@ -138,20 +207,23 @@ $('png').onclick = async () => {
     });
     if (currentRevision !== revision) return;
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1200;
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
     const context = canvas.getContext('2d');
     context.fillStyle = 'white';
-    context.fillRect(0, 0, 1200, 1200);
-    context.drawImage(img, 0, 0, 1200, 1200);
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(img, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('PNG unavailable');
     if (currentRevision !== revision) return;
-    download(blob, 'png');
-    $('feedback').textContent = 'PNG downloaded.';
+    download(blob, 'png', scope);
+    $('feedback').textContent = (scope === 'card' ? 'Full card' : 'QR code') + ' PNG downloaded.';
   } catch {
-    if (currentRevision === revision) $('feedback').textContent = 'PNG export failed. Please try SVG instead.';
+    if (currentRevision === revision) $('feedback').textContent = 'Image export failed. Please try again.';
   }
-};
+}
+$('svg').onclick = () => exportImage('svg');
+$('png').onclick = () => exportImage('png');
 
 $('copy').onclick = async () => {
   const currentRevision = revision;

@@ -58,12 +58,15 @@ test('CampRace: 2D races, discount-only confetti, both editions and fully offlin
     const begin=Date.now();await click('#race');await click('#race');
     assert.equal(await evaluate('window.drawCalls'),1);
     assert.equal(await hidden(),true);assert.equal(await evaluate('document.getElementById("result-price").textContent'),'');
+    assert.equal(await evaluate('document.getElementById("payment-qr").hidden && !document.querySelector("#payment-qr svg")'),true);
     assert.equal(await evaluate('Array.from(document.querySelectorAll("[data-edition]")).every(b=>b.disabled)'),true);
     await sleep(1300);await screenshot('desktop-2d-racing');
     await sleep(Math.max(0,begin+9300-Date.now()));assert.equal(await hidden(),true,'no early price reveal');
     await until(async()=>!(await hidden()),'paperback finish');
     assert.ok(Date.now()-begin>=10000);assert.equal(await evaluate('document.getElementById("result-price").textContent'),'₹299');
     assert.equal(await evaluate('document.activeElement.id'),'again');
+    assert.equal(await evaluate('document.querySelectorAll("#payment-qr svg").length'),1);
+    assert.match(await evaluate('document.getElementById("payment-qr").getAttribute("aria-label")'),/₹299.*srilatha\.tirumale@oksbi/);
     const confettiVisible=()=>evaluate('Array.from(document.getElementById("confetti").getContext("2d").getImageData(0,0,document.getElementById("confetti").width,document.getElementById("confetti").height).data).some((v,i)=>i%4===3&&v>0)');
     assert.equal(await confettiVisible(),false,'no confetti at ₹299');
     await screenshot('desktop-result');
@@ -71,8 +74,10 @@ test('CampRace: 2D races, discount-only confetti, both editions and fully offlin
     assert.equal(await evaluate('document.querySelectorAll("#grid .grid-car").length'),6);
     assert.doesNotMatch(await evaluate('document.getElementById("grid").textContent'),/489/);
     assert.equal(await evaluate('document.getElementById("result-price").textContent'),'');
+    assert.equal(await evaluate('document.getElementById("payment-qr").hidden && !document.querySelector("#payment-qr svg")'),true);
     await evaluate('window.testTicket=599');await click('#race');await until(async()=>!(await hidden()),'hardcover finish');
     assert.equal(await evaluate('document.getElementById("result-price").textContent'),'FREE');
+    assert.equal(await evaluate('document.getElementById("payment-qr").hidden && !document.querySelector("#payment-qr svg")'),true);
     assert.equal(await confettiVisible(),true,'Free celebrates');
     for(const width of [320,375,768]) {
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<600});
@@ -103,8 +108,13 @@ test('CampRace: 2D races, discount-only confetti, both editions and fully offlin
     assert.equal(await evaluate('document.querySelector("#race span").textContent'),'Race');
     await screenshot('offline-ready-before-hover');
     await click('[data-edition="hardcover"]');await evaluate('window.testTicket=285');await click('#race');
-    await until(async()=>!(await hidden()),'offline race finishes');
+    await until(async()=>{if(errors.length)throw new Error(errors.join('\n'));return !(await hidden());},'offline race finishes');
     assert.equal(await evaluate('document.getElementById("result-price").textContent'),'₹519');
+    assert.equal(await evaluate('document.querySelectorAll("#payment-qr svg").length'),1);
+    assert.match(await evaluate('document.getElementById("payment-qr").getAttribute("aria-label")'),/₹519.*srilatha\.tirumale@oksbi/);
+    assert.equal(await evaluate('document.querySelector(".finish-card").getBoundingClientRect().height <= document.getElementById("circuit").clientHeight'),true,'paid result fits the circuit');
+    const paymentSVG=await evaluate('document.querySelector("#payment-qr svg").outerHTML');
+    fs.writeFileSync(path.join(output,'offline-payment-519.svg'),paymentSVG);
     assert.equal(await confettiVisible(),false,'no confetti at ₹519');
     assert.equal(requests.slice(requestStart).some(url=>/^https?:/.test(url)),false,'offline edition makes zero network requests');
     await screenshot('offline-hardcover-519');

@@ -16,7 +16,7 @@ html = html.replace('href="/" class="brand"', 'href="https://www.formularacingca
 html = html.replace('href="/upi"', 'href="https://www.formularacingcamp.com/upi"').replace('href="/sales"', 'href="https://www.formularacingcamp.com/sales"');
 const logo = fs.readFileSync(path.join(root, 'assets/site/f1-camp-logo-transparent.webp')).toString('base64');
 html = html.replace('/assets/site/f1-camp-logo-transparent.webp', 'data:image/webp;base64,' + logo);
-html = html.replace('</body>', ['assets/race/model.js', 'assets/race/race.js'].map(file => '<script>\n' + read(file).replace(/<\/script/gi, '<\\/script') + '\n</script>').join('\n') + '\n</body>');
+html = html.replace('</body>', () => ['assets/upi/qrcode.js', 'assets/race/model.js', 'assets/race/race.js'].map(file => '<script>\n' + read(file).replace(/<\/script/gi, '<\\/script') + '\n</script>').join('\n') + '\n</body>');
 html = html.replace(/[ \t]+$/gm, '');
 fs.writeFileSync(path.join(root, 'assets/race/camp-race-offline.html'), html);
 console.log('Built assets/race/camp-race-offline.html (' + Buffer.byteLength(html) + ' bytes)');

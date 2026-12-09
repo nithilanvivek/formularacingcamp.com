@@ -45,7 +45,7 @@ test('UPI studio validates, generates and exports locally under the production C
     session = await launchHeadlessSession();
     const { cdp } = session;
     const evaluate = async expression => {
-      const response = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      const response = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
       if (response.exceptionDetails) throw new Error(response.exceptionDetails.text + ': ' + response.exceptionDetails.exception?.description);
       return response.result.value;
     };
@@ -64,6 +64,7 @@ test('UPI studio validates, generates and exports locally under the production C
     assert.equal(await evaluate('document.querySelector("header .header-note").getAttribute("href")'), '/sales');
     assert.equal(await evaluate('document.querySelector("header .header-note").textContent'), 'OPEN CAMP SALES ↗');
     assert.equal(await evaluate('document.querySelectorAll("#png:disabled,#svg:disabled,#copy:disabled").length'), 3);
+    assert.equal(await evaluate('document.querySelector("[data-export-scope]").getAttribute("aria-pressed")'), 'true');
     assert.equal(await evaluate('getComputedStyle(document.body).color'), 'rgb(21, 28, 53)');
     assert.equal(await evaluate('Array.from(document.images).every(image=>image.complete && image.naturalWidth>0)'), true);
     const fill = values => evaluate(`(() => { for (const [id,value] of Object.entries(${JSON.stringify(values)})) { $(id).value=value; $(id).dispatchEvent(new Event('input',{bubbles:true})); } })()`);
@@ -80,6 +81,7 @@ test('UPI studio validates, generates and exports locally under the production C
       assert.equal(await evaluate(`$('png').disabled`), true);
     }
     await fill({ name: 'Camp & Friends <Test> 🏁', vpa: 'test.camp@upi', amount: '1234.50', note: 'Camp & books / ₹ paid?' });
+    await evaluate('document.querySelectorAll("[data-export-scope]")[1].click()');
     const exportCase = async (label, logo, color) => {
       await evaluate(`document.querySelector('[data-color="${color}"]').click(); $('logo').checked=${logo}; $('logo').dispatchEvent(new Event('input',{bubbles:true}));`);
       await submit();
@@ -124,6 +126,49 @@ test('UPI studio validates, generates and exports locally under the production C
     await exportCase('black-logo', true, 'black');
     await exportCase('brand-plain', false, 'brand');
     await exportCase('black-plain', false, 'black');
+    await evaluate('document.querySelectorAll("[data-export-scope]")[0].click()');
+    assert.equal(await evaluate(`$('status').textContent`), 'READY TO SCAN', 'choosing download content does not invalidate the QR');
+    assert.equal(await evaluate('uri'), cases.at(-1).uri);
+    const exportCard = async label => {
+      let dimensions;
+      for (const extension of ['svg', 'png']) {
+        const downloaded = path.join(output, 'camp-upi-card.' + extension);
+        if (fs.existsSync(downloaded)) fs.unlinkSync(downloaded);
+        await evaluate(`$('${extension}').click()`);
+        try {
+          await until(() => fs.existsSync(downloaded) && fs.statSync(downloaded).size > 100, label + ' card ' + extension);
+        } catch (error) {
+          throw new Error(error.message + ': ' + await evaluate(`$('feedback').textContent`));
+        }
+        const destination = path.join(output, label + '-card.' + extension);
+        fs.renameSync(downloaded, destination);
+        if (extension === 'svg') {
+          const svg = fs.readFileSync(destination, 'utf8');
+          const parsed = await evaluate(`(() => { const doc=new DOMParser().parseFromString(${JSON.stringify(svg)},'image/svg+xml'); return { errors:doc.querySelectorAll('parsererror').length, width:Number(doc.documentElement.getAttribute('width')), height:Number(doc.documentElement.getAttribute('height')), text:Array.from(doc.querySelectorAll('text'),el=>el.textContent).join(''), qr:doc.querySelector('svg svg')?.getAttribute('width'), images:Array.from(doc.querySelectorAll('image'),el=>el.getAttribute('href')) }; })()`);
+          assert.equal(parsed.errors, 0);
+          assert.equal(parsed.width, 1200);
+          assert.ok(parsed.height > 1200);
+          assert.equal(parsed.qr, '900');
+          for (const id of ['payee', 'payid', 'payamount', 'paynote']) assert.ok(parsed.text.replace(/\s/g, '').includes((await evaluate(`$('${id}').textContent`)).replace(/\s/g, '')), 'card includes ' + id);
+          assert.ok(parsed.text.includes('FORMULA RACING CAMP') && parsed.text.includes('SCAN TO PAY'));
+          assert.ok(parsed.images.length && parsed.images.every(href => href.startsWith('data:image/')), 'exported card images are embedded');
+          dimensions = parsed;
+        } else {
+          const bytes = fs.readFileSync(destination);
+          assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
+          assert.equal(bytes.readUInt32BE(16), dimensions.width);
+          assert.equal(bytes.readUInt32BE(20), dimensions.height);
+        }
+      }
+    };
+    // Chrome limits rapid download bursts; keep the QR and card batches separate.
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    await exportCard('black-plain');
+    await evaluate(`document.querySelector('[data-color="brand"]').click(); $('logo').checked=true; $('logo').dispatchEvent(new Event('input',{bubbles:true}));`);
+    await fill({ name: 'Formula Racing Camp & Friends '.repeat(2) + '<Test>', vpa: 'camp.' + 'v'.repeat(80) + '@bank', note: 'A long note & a <message> to confirm wrapping, escaping and complete card downloads.' });
+    await submit();
+    await until(() => evaluate(`$('status').textContent==='READY TO SCAN'`), 'long card generated');
+    await exportCard('long-details');
     const screenshot = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
     fs.writeFileSync(path.join(output, 'desktop.png'), Buffer.from(screenshot.data, 'base64'));
     await fill({ amount: '', note: '' });
@@ -132,6 +177,7 @@ test('UPI studio validates, generates and exports locally under the production C
     const optional = new URL(await evaluate('uri'));
     assert.equal(optional.searchParams.has('am'), false);
     assert.equal(optional.searchParams.has('tn'), false);
+    await exportCard('optional-details');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
     assert.equal(await evaluate('document.documentElement.scrollWidth<=window.innerWidth'), true);
     const mobile = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
@@ -139,7 +185,7 @@ test('UPI studio validates, generates and exports locally under the production C
     assert.deepEqual(errors, []);
     assert.deepEqual(await evaluate('cspViolations'), []);
     assert.equal(requests.some(request => request.method !== 'GET'), false);
-    assert.equal(requests.some(request => request.url.includes('test.camp') || request.url.includes('1234.50')), false);
+    assert.equal(requests.some(request => /^https?:/.test(request.url) && (request.url.includes('test.camp') || request.url.includes('1234.50'))), false);
     assert.equal(requests.some(request => request.url.includes('chatgpt.site')), false);
     fs.writeFileSync(path.join(output, 'qr-cases.json'), JSON.stringify(cases, null, 2));
     console.log('UPI QA output: ' + output);

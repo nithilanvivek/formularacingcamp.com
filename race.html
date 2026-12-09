@@ -10,6 +10,7 @@
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/assets/upi/studio.css">
   <link rel="stylesheet" href="/assets/race/race.css">
+  <script defer src="/assets/upi/qrcode.js"></script>
   <script defer src="/assets/race/model.js"></script>
   <script defer src="/assets/race/race.js"></script>
 </head>
@@ -38,7 +39,7 @@
         <div class="timing"><span id="phase">READY TO RACE</span><strong id="timer">10.0<small> SEC</small></strong></div>
         <div class="track-bottom"><span id="track-message">Your grid is ready. Let’s race.</span><span>01 LAP</span></div>
         <div id="finish" class="finish" hidden>
-          <div class="finish-card"><span class="finish-flag" aria-hidden="true">🏁</span><div class="eyebrow">CHEQUERED FLAG</div><h2 id="result-title">Your winning price</h2><strong id="result-price"></strong><p id="result-detail"></p><button id="again" type="button">Race again</button></div>
+          <div class="finish-card"><span class="finish-flag" aria-hidden="true">🏁</span><div class="eyebrow">CHEQUERED FLAG</div><h2 id="result-title">Your winning price</h2><strong id="result-price"></strong><p id="result-detail"></p><div id="payment-qr" role="img" hidden></div><button id="again" type="button">Race again</button></div>
         </div>
         <canvas id="confetti" aria-hidden="true"></canvas>
       </div>
