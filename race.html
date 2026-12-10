@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
   <meta name="description" content="A ten-second Formula Racing Camp race to reveal your book price.">
   <title>Camp Race — Race for your price</title>
@@ -11,6 +11,7 @@
   <link rel="manifest" href="/race.webmanifest">
   <link rel="apple-touch-icon" href="/assets/race/icons/apple-touch-icon.png">
   <meta name="theme-color" content="#151c35">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="CampRace">
   <link rel="stylesheet" href="/assets/race/base.css">
@@ -27,17 +28,24 @@
     <div class="header-tools">
       <nav aria-label="Camp tools"><a href="/upi">Camp Pay</a><a href="/sales">Camp Sales</a></nav>
       <button id="sound-toggle" type="button" aria-pressed="true">Sound on</button>
-      <button id="install-app" type="button" aria-expanded="false" aria-controls="install-guide">Install app</button>
+      <button id="install-app" type="button" hidden aria-expanded="false" aria-controls="install-guide">Install app</button>
     </div>
   </header>
   <main>
-    <div class="app-status"><span id="offline-status" role="status">Preparing offline…</span><a class="download-html" href="/assets/race/camp-race-offline.html" download="CampRace.html">Download HTML</a></div>
+    <div class="app-status"><span id="offline-status" role="status">Preparing offline…</span><div class="app-actions"><button id="install-help" class="install-help" type="button" aria-expanded="false" aria-controls="install-guide">Install help</button><a class="download-html" href="/assets/race/camp-race-offline.html" download="CampRace.html">Download HTML</a></div></div>
     <section id="install-guide" class="install-guide" hidden aria-label="Install CampRace">
-      <h2>Keep CampRace ready offline</h2>
-      <p>On iPad: open this page in Safari, tap Share, then Add to Home Screen. Open the CampRace icon once while online and wait for “Ready offline”. You can then race without internet.</p>
-      <p>On other devices, choose Install app when your browser offers it. <a href="https://www.formularacingcamp.com/race">Open CampRace in your browser</a>.</p>
+      <h2>CampRace on your device</h2>
+      <p id="install-hint" role="status">Choose the steps for your device below.</p>
+      <div class="install-options">
+        <div><h3>Android phones &amp; tablets</h3><p>In Chrome or Edge, choose Install app when it appears here, or use Install app / Add to Home screen in the browser menu.</p></div>
+        <div><h3>Windows, Mac, Linux &amp; Chromebook</h3><p>In Chrome or Edge, choose Install app here to open the browser’s install dialog. You can also use the install icon in the address bar or the browser menu.</p></div>
+        <div><h3>iPhone &amp; iPad</h3><p>In Safari, tap Share → Add to Home Screen → Add. If offered, keep Open as Web App switched on.</p></div>
+        <div><h3>Mac with Safari</h3><p>Choose Share → Add to Dock, or File → Add to Dock, when available. You can also install using Chrome or Edge.</p></div>
+      </div>
+      <p>Open the installed CampRace app once online and wait for <strong>Ready offline</strong>. Races, sounds, and payment QR codes then work without internet. Installation options depend on your browser; you can also race offline in a supported browser tab after it is ready.</p>
+      <p>Already installed? Open CampRace from your Home Screen, Dock, or apps. To install from a downloaded HTML file, first <a href="https://www.formularacingcamp.com/race">open the online app</a>.</p>
     </section>
-    <p id="boot-status" class="boot-status" role="status">Loading the race… For offline play on iPad, open <a href="https://www.formularacingcamp.com/race">CampRace in Safari</a> and add it to your Home Screen.</p>
+    <p id="boot-status" class="boot-status" role="status">Loading the race… Open <a href="https://www.formularacingcamp.com/race">CampRace in your browser</a> to install it on your phone, tablet, or computer.</p>
     <div class="intro">
       <div class="eyebrow">A LITTLE RACING SPIRIT. A SPECIAL BOOK PRICE.</div>
       <h1>Your race.<br><span>Your winning price.</span></h1>

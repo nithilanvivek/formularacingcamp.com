@@ -13,7 +13,7 @@ async function until(check, label) {
   throw new Error('Timed out: ' + label);
 }
 
-test('iPad-sized PWA reloads offline, draws without roundRect, accepts touch and plays sound', { timeout:60000 }, async () => {
+test('cross-device PWA: install dialog handoff, responsive offline reload, touch race and sound', { timeout:60000 }, async () => {
   let server, session;
   try {
     let base = process.env.RACE_LIVE_BASE_URL;
@@ -53,6 +53,16 @@ test('iPad-sized PWA reloads offline, draws without roundRect, accepts touch and
     await until(() => evaluate('window.campRaceReady === true'), 'initial draw');
     await until(() => evaluate('document.getElementById("offline-status").textContent === "Ready offline" && Boolean(navigator.serviceWorker.controller)'), 'offline cache ready');
     assert.equal(await evaluate('window.testAudio === undefined'), true, 'no audio before gesture');
+    const installability = await cdp.send('Page.getInstallabilityErrors');
+    assert.deepEqual(installability.installabilityErrors, [], 'Chromium reports no installability errors');
+    // Exercise the browser-event handoff without installing anything into the host OS.
+    await evaluate(`window.installCalls=0;window.installHadGesture=false;const offer=new Event('beforeinstallprompt',{cancelable:true});offer.prompt=()=>{window.installCalls++;window.installHadGesture=navigator.userActivation.isActive;return Promise.resolve({outcome:'dismissed'});};dispatchEvent(offer);`);
+    assert.equal(await evaluate('document.getElementById("install-app").hidden'),false);
+    const installPoint=await evaluate('(()=>{const r=document.getElementById("install-app").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
+    await cdp.send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...installPoint});
+    await cdp.send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...installPoint});
+    await until(()=>evaluate('window.installCalls===1'),'native prompt handoff');
+    assert.equal(await evaluate('window.installHadGesture'),true,'prompt called with browser user activation');
     const assets = await evaluate('(async()=>{const names=(await caches.keys()).filter(n=>n.startsWith("camp-race-"));return (await (await caches.open(names[0])).keys()).map(r=>new URL(r.url).pathname)})()');
     assert.ok(assets.includes('/race'));
     assert.ok(assets.includes('/assets/upi/qrcode.js'));
@@ -66,6 +76,15 @@ test('iPad-sized PWA reloads offline, draws without roundRect, accepts touch and
     await cdp.send('Page.navigate', { url:base + '/race' });
     await until(() => evaluate('window.campRaceReady === true && document.getElementById("offline-status").textContent.includes("ready to race")'), 'offline reload');
     assert.equal(await evaluate('document.querySelector("#boot-status").hidden'), true);
+    await evaluate('document.getElementById("install-help").click()');
+    assert.match(await evaluate('document.getElementById("install-guide").textContent'),/Android[\s\S]*Windows[\s\S]*iPhone[\s\S]*Safari/);
+    for(const [width,height,mobile] of [[320,568,true],[390,844,true],[844,390,true],[820,1180,true],[1366,768,false],[1920,1080,false]]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
+      await pause(100);
+      assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'install help fits '+width+'×'+height);
+    }
+    await evaluate('document.getElementById("install-help").click()');
+    await cdp.send('Emulation.setDeviceMetricsOverride',{width:820,height:1180,deviceScaleFactor:2,mobile:true});
     assert.equal(await evaluate('document.querySelector("#race").disabled'), false);
     assert.equal(await evaluate('document.querySelectorAll("#grid .grid-car").length'), 6);
     assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
