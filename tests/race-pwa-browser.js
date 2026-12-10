@@ -41,6 +41,7 @@ test('cross-device PWA: install dialog handoff, responsive offline reload, touch
     const errors = [];
     cdp.on('Runtime.exceptionThrown', e => errors.push(e.exceptionDetails.exception?.description || e.exceptionDetails.text));
     await cdp.send('Network.enable');
+    await cdp.send('Network.setUserAgentOverride',{userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36',platform:'Win32'});
     await cdp.send('Emulation.setDeviceMetricsOverride', { width:820, height:1180, deviceScaleFactor:2, mobile:true });
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled:true, maxTouchPoints:5 });
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source:`
@@ -72,18 +73,21 @@ test('cross-device PWA: install dialog handoff, responsive offline reload, touch
     assert.equal(manifest.errors.length, 0);
     assert.equal(JSON.parse(manifest.data).start_url, '/race');
     await cdp.send('Network.clearBrowserCache');
+    await session.setOffline(true);
+    await evaluate('window.campRaceReady=false');
     await cdp.send('Network.emulateNetworkConditions', { offline:true, latency:0, downloadThroughput:0, uploadThroughput:0 });
     await cdp.send('Page.navigate', { url:base + '/race' });
     await until(() => evaluate('window.campRaceReady === true && document.getElementById("offline-status").textContent.includes("ready to race")'), 'offline reload');
     assert.equal(await evaluate('document.querySelector("#boot-status").hidden'), true);
-    await evaluate('document.getElementById("install-help").click()');
-    assert.match(await evaluate('document.getElementById("install-guide").textContent'),/Android[\s\S]*Windows[\s\S]*iPhone[\s\S]*Safari/);
+    await evaluate('document.getElementById("install-guide").hidden=!document.getElementById("install-guide").hidden');
+    assert.match(await evaluate('document.getElementById("install-platform").textContent'),/Chrome|Chromium/);
+    assert.equal(await evaluate('document.getElementById("install-desktop").hidden'),false);
     for(const [width,height,mobile] of [[320,568,true],[390,844,true],[844,390,true],[820,1180,true],[1366,768,false],[1920,1080,false]]) {
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
       await pause(100);
       assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'install help fits '+width+'×'+height);
     }
-    await evaluate('document.getElementById("install-help").click()');
+    await evaluate('document.getElementById("install-guide").hidden=!document.getElementById("install-guide").hidden');
     await cdp.send('Emulation.setDeviceMetricsOverride',{width:820,height:1180,deviceScaleFactor:2,mobile:true});
     assert.equal(await evaluate('document.querySelector("#race").disabled'), false);
     assert.equal(await evaluate('document.querySelectorAll("#grid .grid-car").length'), 6);

@@ -32,15 +32,16 @@
     </div>
   </header>
   <main>
-    <div class="app-status"><span id="offline-status" role="status">Preparing offline…</span><div class="app-actions"><button id="install-help" class="install-help" type="button" aria-expanded="false" aria-controls="install-guide">Install help</button><a class="download-html" href="/assets/race/camp-race-offline.html" download="CampRace.html">Download HTML</a></div></div>
+    <div class="app-status"><div class="app-state"><span id="offline-status" role="status">Preparing offline…</span><span id="install-platform" class="install-platform"></span></div><div class="app-actions"><button id="install-help" class="install-help" type="button" aria-expanded="false" aria-controls="install-guide">Install help</button><a class="download-html" href="/assets/race/camp-race-offline.html" download="CampRace.html">Download HTML</a></div></div>
+    <p id="install-state" class="install-state" role="status" hidden></p>
     <section id="install-guide" class="install-guide" hidden aria-label="Install CampRace">
       <h2>CampRace on your device</h2>
       <p id="install-hint" role="status">Choose the steps for your device below.</p>
       <div class="install-options">
-        <div><h3>Android phones &amp; tablets</h3><p>In Chrome or Edge, choose Install app when it appears here, or use Install app / Add to Home screen in the browser menu.</p></div>
-        <div><h3>Windows, Mac, Linux &amp; Chromebook</h3><p>In Chrome or Edge, choose Install app here to open the browser’s install dialog. You can also use the install icon in the address bar or the browser menu.</p></div>
-        <div><h3>iPhone &amp; iPad</h3><p>In Safari, tap Share → Add to Home Screen → Add. If offered, keep Open as Web App switched on.</p></div>
-        <div><h3>Mac with Safari</h3><p>Choose Share → Add to Dock, or File → Add to Dock, when available. You can also install using Chrome or Edge.</p></div>
+        <div id="install-android"><h3>Android phones &amp; tablets</h3><p>In Chrome or Edge, choose Install app when it is ready here, or use Install app / Add to Home screen in the browser menu.</p></div>
+        <div id="install-desktop"><h3>Windows, Mac, Linux &amp; Chromebook</h3><p>In Chrome or Edge, choose Install app here when it is ready to open the browser’s install dialog. You can also use the install icon in the address bar or the browser menu.</p></div>
+        <div id="install-ios"><h3>iPhone &amp; iPad</h3><p>In Safari, tap Share → Add to Home Screen → Add. If offered, keep Open as Web App switched on.</p></div>
+        <div id="install-mac-safari"><h3>Mac with Safari</h3><p>Choose Share → Add to Dock, or File → Add to Dock, when available. You can also install using Chrome or Edge.</p></div>
       </div>
       <p>Open the installed CampRace app once online and wait for <strong>Ready offline</strong>. Races, sounds, and payment QR codes then work without internet. Installation options depend on your browser; you can also race offline in a supported browser tab after it is ready.</p>
       <p>Already installed? Open CampRace from your Home Screen, Dock, or apps. To install from a downloaded HTML file, first <a href="https://www.formularacingcamp.com/race">open the online app</a>.</p>

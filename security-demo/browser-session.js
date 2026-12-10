@@ -1,22 +1,29 @@
 const { chromium } = require('playwright');
 
-async function launchHeadlessSession() {
+async function launchHeadlessSession({ profileDir, offline = false } = {}) {
   // No channel or executablePath: Playwright selects its dedicated headless shell.
   // Never fall back to an installed macOS browser app, even in headless mode.
-  const browser = await chromium.launch({ headless: true });
+  let browser, context;
   try {
-    const context = await browser.newContext({ viewport: null });
-    const page = await context.newPage();
+    if (profileDir) {
+      context = await chromium.launchPersistentContext(profileDir, { headless: true, viewport: null, offline });
+      browser = context.browser();
+    } else {
+      browser = await chromium.launch({ headless: true });
+      context = await browser.newContext({ viewport: null, offline });
+    }
+    const page = context.pages()[0] || await context.newPage();
     const cdp = await context.newCDPSession(page);
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
     let closing;
     return {
       cdp,
-      close: () => (closing ||= browser.close())
+      setOffline: value => context.setOffline(value),
+      close: () => (closing ||= (profileDir ? context.close() : browser.close()))
     };
   } catch (error) {
-    await browser.close().catch(() => {});
+    if (browser) await browser.close().catch(() => {});
     throw error;
   }
 }

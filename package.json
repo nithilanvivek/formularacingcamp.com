@@ -5,7 +5,8 @@
     "test:race-browser": "node --test tests/race-browser.js",
     "browsers:install": "playwright install chromium --only-shell",
     "test:browser": "node --test tests/browser-smoke.js",
-    "test:race-pwa": "node --test tests/race-pwa-browser.js"
+    "test:race-pwa": "node --test tests/race-pwa-browser.js",
+    "test:race-cold": "node --test tests/race-cold-browser.js"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1"

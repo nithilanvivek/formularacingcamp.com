@@ -46,7 +46,7 @@ test('CampRace: 2D races, discount-only confetti, both editions and fully offlin
     const screenshot=async name=>{const shot=await cdp.send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(shot.data,'base64'));};
     const click=selector=>evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
     const hidden=()=>evaluate('document.getElementById("finish").hidden');
-    const loaded=()=>evaluate('document.querySelectorAll("#grid .grid-car").length>0 && document.getElementById("track").width>0');
+    const loaded=()=>evaluate('window.campRaceReady===true && document.querySelectorAll("#grid .grid-car").length>0 && document.getElementById("track").width>0');
     await cdp.send('Page.navigate',{url:base+'/race'});await until(loaded,'page ready');
     assert.equal(await evaluate('document.title'),'Camp Race — Race for your price');
     assert.equal(await evaluate('document.querySelectorAll("#grid .grid-car").length'),6);
@@ -101,7 +101,7 @@ test('CampRace: 2D races, discount-only confetti, both editions and fully offlin
     assert.deepEqual(await evaluate('violations'),[]);
     const requestStart=requests.length;
     await cdp.send('Network.setBlockedURLs',{urls:['http://*','https://*']});
-    await cdp.send('Page.navigate',{url:'file://'+downloaded});await until(loaded,'download ready offline');
+    await evaluate('window.campRaceReady=false');await cdp.send('Page.navigate',{url:'file://'+downloaded});await until(loaded,'download ready offline');
     // The offline font-import removal must preserve the following :root rule.
     // A broken rule made the white Race label invisible until its hover colour.
     assert.equal(await evaluate('getComputedStyle(document.documentElement).getPropertyValue("--blue").trim()'),'#2457df');
@@ -125,7 +125,7 @@ test('CampRace: 2D races, discount-only confetti, both editions and fully offlin
     await screenshot('offline-hardcover-519');
     // Reduced-motion preference suppresses the celebration but retains the ten-second race.
     await cdp.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-    await cdp.send('Page.navigate',{url:'file://'+downloaded});await until(loaded,'reduced motion load');
+    await evaluate('window.campRaceReady=false');await cdp.send('Page.navigate',{url:'file://'+downloaded});await until(loaded,'reduced motion load');
     assert.equal(await evaluate('matchMedia("(prefers-reduced-motion: reduce)").matches'),true);
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".finish-card")).animationName'),'none');
     assert.deepEqual(errors,[]);
