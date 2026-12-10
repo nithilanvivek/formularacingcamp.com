@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'camp-race-2e6ba8f161d57f20';
+const CACHE = 'camp-race-7dea6b22524e01ab';
 const ASSETS = [
   "/race",
   "/race.webmanifest",
