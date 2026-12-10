@@ -16,7 +16,7 @@ test('CampRace and its offline download carry noindex and stay outside the sitem
   }
   const offline=fs.readFileSync(path.join(root,'assets/race/camp-race-offline.html'),'utf8');
   const scripts=Array.from(offline.matchAll(/<script>([\s\S]*?)<\/script>/g));
-  assert.equal(scripts.length,3);
+  assert.equal(scripts.length,5);
   for(const script of scripts)assert.doesNotThrow(()=>new vm.Script(script[1]),'bundled scripts must parse without replacement-string expansion');
   for(const route of ['/assets/race/camp-race-offline','/assets/race/camp-race-offline.html']) {
     assert.ok(config.headers.find(rule=>rule.source===route).headers.some(h=>h.key==='Content-Disposition'&&h.value==='attachment; filename="CampRace.html"'));
@@ -78,4 +78,36 @@ test('every possible winner starts behind, stays monotonic and finishes first at
     assert.equal(model.progress(race,chosen,1),1);
     assert.ok(race.cars.filter(car=>car!==chosen).every(car=>model.progress(race,car,1)<1));
   }
+});
+
+
+test('the final chase closes smoothly without a last-second speed jump', () => {
+  for (const edition of Object.keys(model.editions)) for (let winner=0;winner<6;winner++) {
+    const race=model.createRace(edition,winner,()=>.5), chosen=race.cars[winner];
+    const lead=t=>model.progress(race,chosen,t)-Math.max(...race.cars.filter(c=>c!==chosen).map(c=>model.progress(race,c,t)));
+    for (const t of [.8,.9,.94]) assert.ok(lead(t)<0,'chosen car remains in the chase');
+    assert.ok(lead(.97)>0);
+    const rival=race.cars.find(c=>c.grid===1);assert.notEqual(rival.grid%3,chosen.grid%3,'closest rival is in another spectator row');
+    for(const car of race.cars)for(const other of race.cars)if(car.grid<other.grid && car.grid%3===other.grid%3)assert.ok(Math.abs(model.progress(race,car,1)-model.progress(race,other,1))>.02,'same-row cars stay visually separated at the line'); assert.ok(lead(1)>0 && lead(1)<.002,'narrow winning margin');
+    const speed=t=>(model.progress(race,chosen,t+.001)-model.progress(race,chosen,t))/.001;
+    assert.ok(speed(.98)/speed(.6)<1.12,'no finish-line speed spike');
+  }
+});
+
+test('PWA precaches a complete, isolated race with versioned assets', () => {
+  const root=path.resolve(__dirname,'..');
+  const manifest=JSON.parse(fs.readFileSync(path.join(root,'race.webmanifest'),'utf8'));
+  assert.equal(manifest.scope,'/race'); assert.equal(manifest.start_url,'/race'); assert.equal(manifest.display,'standalone');
+  const source=fs.readFileSync(path.join(root,'race-sw.js'),'utf8');
+  assert.match(source,/camp-race-[a-f0-9]{16}/); assert.doesNotMatch(source,/__VERSION__|__ASSETS__/);
+  const assets=JSON.parse(source.match(/const ASSETS = ([\s\S]*?);/)[1]);
+  for(const asset of assets) {
+    const file=asset==='/race'?'race.html':asset==='/assets/race/camp-race-offline'?'assets/race/camp-race-offline.html':asset.slice(1);
+    assert.ok(fs.existsSync(path.join(root,file)),file);
+  }
+  assert.ok(assets.includes('/assets/race/sound.js'));
+  assert.ok(assets.includes('/assets/upi/qrcode.js'));
+  assert.ok(!assets.some(url=>/sales|api|contact/.test(url)));
+  assert.doesNotMatch(fs.readFileSync(path.join(root,'assets/race/base.css'),'utf8'),/@import/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root,'assets/race/race.js'),'utf8'),/ctx\.roundRect/);
 });

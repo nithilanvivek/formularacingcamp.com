@@ -43,12 +43,18 @@
     order.splice(3, 0, winner);
     return { edition, winner, cars: editions[edition].map((label, index) => ({ label, index, grid: order.indexOf(index), phase: random() * Math.PI * 2 })) };
   }
+  // Keep the closest rival in a different spectator row, with the rest of the field spaced out.
+  const finishGaps = [.03, .0012, .012, 0, .034, .045];
   function progress(race, car, fraction) {
     const t = clamp(fraction);
     const base = t < .08 ? t * t / .1536 : (t - .04) / .96;
-    const offset = .007 * car.grid * (1 - t);
-    if (car.index === race.winner) return base * (.91 + .09 * smooth(.55, .96, t)) - offset;
-    return base * (.974 - car.grid * .005) - offset + .008 * base * Math.sin(t * 12 + car.phase) * Math.sin(Math.PI * t);
+    const gridGap = .007 * car.grid * (1 - smooth(0, .6, t));
+    // A gradual catch over the last four seconds: no finishing-speed spike.
+    // The winner stays behind the nearest rival until about 9.5 seconds.
+    if (car.index === race.winner) return base - gridGap - .026 * smooth(0, .25, t) * (1 - smooth(.6, 1, t));
+    const finishGap = finishGaps[car.grid];
+    const battle = .0014 * base * Math.sin(t * 10 + car.phase) * Math.sin(Math.PI * t) * (1 - smooth(.45, .8, t));
+    return base * (1 - finishGap) - gridGap + battle;
   }
   return Object.freeze({ editions, duration, choose, draw, createRace, progress, smooth, shouldCelebrate, paymentURI });
 });

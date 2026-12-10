@@ -6,6 +6,13 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let edition = 'paperback', race = null, started = 0, state = 'ready', frame = 0, width = 0, height = 0;
   let particles = [], celebrationStart = 0, lastTimer = '', lastPhase = '';
+  const sound = window.CampRaceSound;
+  function roundedRect(x,y,w,h,r) {
+    ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+    ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+    ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+  }
   const mod = (v, n) => ((v % n) + n) % n;
   function shade(hex,amount) { const rgb=parseInt(hex.slice(1),16);return `rgb(${Math.round((rgb>>16)*amount)},${Math.round((rgb>>8&255)*amount)},${Math.round((rgb&255)*amount)})`; }
   function stadiumBackdrop(scroll=0) {
@@ -81,7 +88,7 @@
       ctx.restore();
       let py=y-42*scale;
       while(plates.some(p=>Math.abs(p.x-x)<39&&Math.abs(p.y-py)<20))py-=21;
-      plates.push({x,y:py});ctx.fillStyle=colors[car.index];ctx.beginPath();ctx.roundRect(x-19,py-14,38,19,4);ctx.fill();ctx.fillStyle=car.index===2?'#273040':'white';ctx.textAlign='center';ctx.font='700 11px sans-serif';ctx.fillText(String(car.label),x,py);
+      plates.push({x,y:py});ctx.fillStyle=colors[car.index];ctx.beginPath();roundedRect(x-19,py-14,38,19,4);ctx.fill();ctx.fillStyle=car.index===2?'#273040':'white';ctx.textAlign='center';ctx.font='700 11px sans-serif';ctx.fillText(String(car.label),x,py);
     });
     // The near-side safety barrier places the viewer in the spectator enclosure.
     ctx.fillStyle='#80919a';ctx.fillRect(0,height*.91,width,3);ctx.fillStyle='#b1bfc4';ctx.fillRect(0,height*.935,width,4);
@@ -97,10 +104,11 @@
     const fraction=elapsed/model.duration;
     spectator2D(positions(fraction),elapsed);
     if(state==='running') {
+      sound.update(fraction);
       const remaining=(Math.max(0,model.duration-elapsed)/1000).toFixed(1);
       if(lastTimer!==remaining){$('timer').innerHTML=remaining+'<small> SEC</small>';lastTimer=remaining;}
       const phase=fraction<.15?'LIGHTS OUT':fraction<.55?'THE CHASE':fraction<.83?'WHEEL TO WHEEL':'FINAL SECTOR';
-      if(lastPhase!==phase){$('phase').textContent=phase;$('track-message').textContent=fraction<.15?'Lights out. Away we go!':fraction<.55?'Braking late. Chasing the pack.':fraction<.83?'A move is building…':'The finish line is calling.';lastPhase=phase;}
+      if(lastPhase!==phase){$('phase').textContent=phase;$('track-message').textContent=fraction<.15?'Lights out. Away we go!':fraction<.55?'Braking late. Chasing the pack.':fraction<.83?'A move is building…':'Side by side. All the way to the line.';lastPhase=phase;}
       if(elapsed>=model.duration)finish(now);
     }
   }
@@ -144,10 +152,12 @@
     document.querySelectorAll('[data-edition]').forEach(button=>button.disabled=true);
     canvas.setAttribute('aria-label','The '+edition+' price race is in progress. The winner is revealed after ten seconds.');
     $('announcement').textContent='Lights out! Your '+edition+' race has started. The price will be revealed at the finish.';
+    sound.start();
     schedule();
   }
   function finish(now) {
     state='finished';const price=model.editions[edition][race.winner];
+    sound.finish(model.shouldCelebrate(edition,price));
     $('result-price').textContent=price==='Free'?'FREE':'₹'+price;
     $('result-title').textContent=price==='Free'?'You won a free book!':'Your winning price';
     $('result-detail').textContent=edition==='paperback'?'Formula Racing Camp · Paperback':'Formula Racing Camp · Hardcover';
@@ -169,8 +179,18 @@
     edition=button.dataset.edition;state='ready';race=null;clearResult();updateGrid();$('timer').innerHTML='10.0<small> SEC</small>';$('phase').textContent='READY TO RACE';$('race-badge').textContent='READY ON THE GRID';$('track-message').textContent='Your grid is ready. Let’s race.';$('race').querySelector('span').textContent='Race';canvas.setAttribute('aria-label',edition+' cars ready on the starting grid. Choose Race to start.');paint(performance.now());
   }));
   $('race').addEventListener('click',startRace);$('again').addEventListener('click',startRace);
+  $('sound-toggle').disabled=!sound.supported;
+  if(!sound.supported)$('sound-toggle').textContent='Sound unavailable';
+  $('sound-toggle').addEventListener('click',()=>{
+    sound.setEnabled(!sound.enabled);$('sound-toggle').textContent=sound.enabled?'Sound on':'Sound off';
+    $('sound-toggle').setAttribute('aria-pressed',String(sound.enabled));
+    if(sound.enabled && state==='running')sound.start();
+  });
   $('odds-toggle').addEventListener('click',()=>{const open=$('odds-toggle').getAttribute('aria-expanded')!=='true';$('odds-toggle').setAttribute('aria-expanded',String(open));$('odds').hidden=!open;});
   // Keep the elapsed race time when a background tab resumes; never redraw a winner.
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden && state==='running')schedule();});
-  updateGrid();new ResizeObserver(resize).observe($('circuit'));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)sound.stop();else if(state==='running'){sound.start();schedule();}});
+  updateGrid();resize();
+  if(window.ResizeObserver)new ResizeObserver(resize).observe($('circuit'));
+  else addEventListener('resize',resize);
+  window.campRaceReady=true;$('boot-status').hidden=true;$('race').disabled=false;
 })();

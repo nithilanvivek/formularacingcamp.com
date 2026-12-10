@@ -1,0 +1,68 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "display-p3:0.08000,0.07000,0.36000,1.00000",
+      "display-p3:0.36000,0.04000,0.40000,1.00000"
+    ],
+    "orientation": {
+      "start": {
+        "x": 0,
+        "y": 0
+      },
+      "stop": {
+        "x": 1,
+        "y": 1
+      }
+    }
+  },
+  "groups": [
+    {
+      "name": "Rupee racer",
+      "layers": [
+        {
+          "image-name": "rupee-car.png",
+          "name": "Rupee F1 car and F1 Camp badge",
+          "glass": false,
+          "position": {
+            "scale": 0.74,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "lighting": "individual",
+      "specular": true
+    },
+    {
+      "name": "Neon circuit",
+      "layers": [
+        {
+          "image-name": "speed.svg",
+          "name": "Light trails and chequered flag",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

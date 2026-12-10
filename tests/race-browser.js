@@ -22,10 +22,10 @@ test('CampRace: 2D races, discount-only confetti, both editions and fully offlin
     let base=process.env.RACE_LIVE_BASE_URL;
     if(!base) {
     server=http.createServer((req,res)=>{
-      const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+(url.pathname==='/race'?'/race.html':url.pathname));
+      const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+(url.pathname==='/race'?'/race.html':url.pathname==='/assets/race/camp-race-offline'?'/assets/race/camp-race-offline.html':url.pathname));
       if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return;}
       for(const h of config.headers.find(rule=>rule.source==='/(.*)').headers)res.setHeader(h.key,h.value);
-      res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.ico':'image/x-icon'})[path.extname(file)]||'application/octet-stream');
+      res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json','.webp':'image/webp','.ico':'image/x-icon'})[path.extname(file)]||'application/octet-stream');
       fs.createReadStream(file).pipe(res);
     });
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -33,7 +33,7 @@ test('CampRace: 2D races, discount-only confetti, both editions and fully offlin
     }
     session=await launchHeadlessSession();const {cdp}=session;
     const evaluate=async expression=>{
-      const response=await cdp.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});
+      const response=await cdp.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});
       if(response.exceptionDetails)throw new Error(response.exceptionDetails.exception?.description||response.exceptionDetails.text);
       return response.result.value;
     };
@@ -53,17 +53,22 @@ test('CampRace: 2D races, discount-only confetti, both editions and fully offlin
     assert.equal(await evaluate('window.drawCalls'),0);
     assert.equal(await evaluate('document.querySelectorAll("[data-view]").length'),0);
     assert.equal(await evaluate('document.getElementById("view-label").textContent'),'2D · GRANDSTAND SEATS');
+    await evaluate(`window.raceReveals=[];document.getElementById('race').addEventListener('click',()=>{if(!document.getElementById('race').disabled)window.raceStart=performance.now();},true);new MutationObserver(()=>{if(!document.getElementById('finish').hidden)window.raceReveals.push(performance.now()-window.raceStart);}).observe(document.getElementById('finish'),{attributes:true,attributeFilter:['hidden']});`);
     await screenshot('desktop-2d-ready');
     await click('#odds-toggle');assert.match(await evaluate('document.getElementById("odds").textContent'),/19%/);
     const begin=Date.now();await click('#race');await click('#race');
     assert.equal(await evaluate('window.drawCalls'),1);
+    assert.equal(await evaluate('CampRaceSound.running'),true);
+    await click('#sound-toggle');assert.equal(await evaluate('CampRaceSound.running'),false);assert.equal(await evaluate('CampRaceSound.enabled'),false);
+    await click('#sound-toggle');assert.equal(await evaluate('CampRaceSound.running'),true);
     assert.equal(await hidden(),true);assert.equal(await evaluate('document.getElementById("result-price").textContent'),'');
     assert.equal(await evaluate('document.getElementById("payment-qr").hidden && !document.querySelector("#payment-qr svg")'),true);
     assert.equal(await evaluate('Array.from(document.querySelectorAll("[data-edition]")).every(b=>b.disabled)'),true);
     await sleep(1300);await screenshot('desktop-2d-racing');
-    await sleep(Math.max(0,begin+9300-Date.now()));assert.equal(await hidden(),true,'no early price reveal');
+    // Record reveal time in the page so a slow screenshot/CDP round-trip cannot create a false early-reveal failure.
     await until(async()=>!(await hidden()),'paperback finish');
-    assert.ok(Date.now()-begin>=10000);assert.equal(await evaluate('document.getElementById("result-price").textContent'),'₹299');
+    assert.equal(await evaluate('CampRaceSound.running'),false);
+    assert.ok(Date.now()-begin>=10000);assert.ok((await evaluate('window.raceReveals'))[0]>=10000,'no early price reveal');assert.equal(await evaluate('document.getElementById("result-price").textContent'),'₹299');
     assert.equal(await evaluate('document.activeElement.id'),'again');
     assert.equal(await evaluate('document.querySelectorAll("#payment-qr svg").length'),1);
     assert.match(await evaluate('document.getElementById("payment-qr").getAttribute("aria-label")'),/₹299.*srilatha\.tirumale@oksbi/);

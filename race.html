@@ -7,22 +7,37 @@
   <meta name="description" content="A ten-second Formula Racing Camp race to reveal your book price.">
   <title>Camp Race — Race for your price</title>
   <link rel="canonical" href="https://www.formularacingcamp.com/race">
-  <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/assets/upi/studio.css">
+  <link rel="icon" type="image/png" href="/assets/race/icons/icon-192.png">
+  <link rel="manifest" href="/race.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/race/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#151c35">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CampRace">
+  <link rel="stylesheet" href="/assets/race/base.css">
   <link rel="stylesheet" href="/assets/race/race.css">
+  <script defer src="/assets/race/install.js"></script>
   <script defer src="/assets/upi/qrcode.js"></script>
   <script defer src="/assets/race/model.js"></script>
+  <script defer src="/assets/race/sound.js"></script>
   <script defer src="/assets/race/race.js"></script>
 </head>
 <body>
   <header>
-    <a href="/" class="brand"><img src="/assets/site/f1-camp-logo-transparent.webp" alt="Formula Racing Camp"><span>CAMP<span class="light">RACE</span><small>FORMULA RACING CAMP</small></span></a>
+    <a href="/" class="brand"><img src="/assets/race/icons/icon-192.png" alt="CampRace"><span>CAMP<span class="light">RACE</span><small>FORMULA RACING CAMP</small></span></a>
     <div class="header-tools">
       <nav aria-label="Camp tools"><a href="/upi">Camp Pay</a><a href="/sales">Camp Sales</a></nav>
-      <a class="download-html" href="/assets/race/camp-race-offline.html" download="CampRace.html">Download HTML</a>
+      <button id="sound-toggle" type="button" aria-pressed="true">Sound on</button>
+      <button id="install-app" type="button" aria-expanded="false" aria-controls="install-guide">Install app</button>
     </div>
   </header>
   <main>
+    <div class="app-status"><span id="offline-status" role="status">Preparing offline…</span><a class="download-html" href="/assets/race/camp-race-offline.html" download="CampRace.html">Download HTML</a></div>
+    <section id="install-guide" class="install-guide" hidden aria-label="Install CampRace">
+      <h2>Keep CampRace ready offline</h2>
+      <p>On iPad: open this page in Safari, tap Share, then Add to Home Screen. Open the CampRace icon once while online and wait for “Ready offline”. You can then race without internet.</p>
+      <p>On other devices, choose Install app when your browser offers it. <a href="https://www.formularacingcamp.com/race">Open CampRace in your browser</a>.</p>
+    </section>
+    <p id="boot-status" class="boot-status" role="status">Loading the race… For offline play on iPad, open <a href="https://www.formularacingcamp.com/race">CampRace in Safari</a> and add it to your Home Screen.</p>
     <div class="intro">
       <div class="eyebrow">A LITTLE RACING SPIRIT. A SPECIAL BOOK PRICE.</div>
       <h1>Your race.<br><span>Your winning price.</span></h1>
@@ -45,14 +60,14 @@
       </div>
       <div class="race-controls">
         <div class="grid-info"><span class="eyebrow" id="grid-title">THE PAPERBACK GRID</span><div id="grid" class="grid" aria-label="Cars in this race"></div></div>
-        <button id="race" class="race-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Race</span></button>
+        <button id="race" class="race-button" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Race</span></button>
       </div>
     </section>
     <div class="race-notes"><p>Every grid has a Free car. The finish reveals your book price.</p><button id="odds-toggle" type="button" aria-expanded="false" aria-controls="odds">How the draw works</button></div>
     <p id="odds" class="odds" hidden></p>
     <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     <noscript><p>Enable JavaScript to run Camp Race.</p></noscript>
-    <footer><span>ONE RACE. YOUR CAMP.</span><span class="updated">Last updated <time datetime="2026-12-09">December 9, 2026</time></span><span>Made for the Formula Racing Camp team.</span></footer>
+    <footer><span>ONE RACE. YOUR CAMP.</span><span class="updated">Last updated <time datetime="2026-12-10">December 10, 2026</time></span><span>Made for the Formula Racing Camp team.</span></footer>
   </main>
 </body>
 </html>

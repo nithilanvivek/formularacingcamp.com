@@ -1,0 +1,25 @@
+{
+  "id": "/race",
+  "name": "CampRace",
+  "short_name": "CampRace",
+  "description": "Race for your Formula Racing Camp book price, online or offline.",
+  "start_url": "/race",
+  "scope": "/race",
+  "display": "standalone",
+  "background_color": "#f7f8fb",
+  "theme_color": "#151c35",
+  "icons": [
+    {
+      "src": "/assets/race/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/race/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
