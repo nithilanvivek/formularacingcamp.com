@@ -128,6 +128,8 @@ session-notes.md
 
 Homepage images are served from local optimized WebP files in `assets/site/` and `assets/characters/` to keep the page fast.
 
+Nihira's bio artwork has the stylized F1 logos removed in both `assets/characters/nihira-penguin.webp` (512×640) and `assets/responsive/nihira-penguin-384.jpg` (384×480). Keep both versions in sync when changing the artwork. Its homepage URLs use `?v=2` to refresh cached images; bump that version when replacing these files because responsive images have immutable cache headers.
+
 The preview reader serves its pages from `assets/site/preview-pages/`. Only the first page is requested eagerly; later pages lazy-load as the reader scrolls. `assets/site/formula-racing-camp-book-preview.pdf` remains available as a compact PDF alternative.
 
 The full book download is available at `https://formularacingcamp.com/assets/latestpdf` (redirecting to the canonical `www` host). Vercel rewrites this stable URL to `assets/latestpdf.pdf` and sends an attachment header so it downloads as `Formula-Racing-Camp-5.5x8.5.pdf`. Replace that asset to update the download; the URL revalidates cached copies.
