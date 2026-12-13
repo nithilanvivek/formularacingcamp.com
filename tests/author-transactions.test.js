@@ -186,3 +186,62 @@ test('all 15 pairs can be settled independently', async t => {
   assert.equal(dashboard.pending.length, 0);
   assert.ok(dashboard.pairs.every(item => item.amountPaise === 0));
 });
+
+function partialPayment(fixture, balance, paidPaise) {
+  return { ...settle(fixture, balance), action: 'pay-author-pair-partial', paidPaise };
+}
+
+test('partial payments reduce the net, can repeat and can be reversed independently after settling the rest', async t => {
+  const fixture = salesFixture(t);
+  const owing = ledger => pair(model.authorDashboard(ledger), 'Tejas', 'Jaskirat');
+  await store.saveEntry(fixture.request('batch', { cost: '600' }));
+  await store.saveEntry(fixture.request('extra-cost', { description: 'Shipping', cost: '300' }));
+  const before = await store.saveEntry(fixture.request('extra-cost', { description: 'Stickers', cost: '120', paidBy: 'Jaskirat' }));
+  const first = partialPayment(fixture, owing(before), 11001);
+  const paid = await store.saveEntry(first);
+  assert.equal(owing(paid).amountPaise, 1999);
+  assert.equal(owing(paid).lastPartialPaise, 11001);
+  assert.deepEqual(paid.authorPayments[0].allocations.map(entry => entry.amountPaise), [10000, 1001]);
+  assert.equal((await store.saveEntry(first)).revision, paid.revision);
+  await assert.rejects(store.saveEntry({ ...first, paidPaise: 1 }), { status: 409 });
+  const again = await store.saveEntry(partialPayment(fixture, owing(paid), 1998));
+  assert.equal(owing(again).amountPaise, 1);
+  const settled = await store.saveEntry(settle(fixture, owing(again)));
+  assert.equal(owing(settled).amountPaise, 0);
+  assert.equal(owing(settled).lastPartialPaise, 0);
+  assert.equal(model.pairTransactions(model.authorDashboard(settled).pending, 'Tejas', 'Jaskirat').length, 0);
+  assert.equal(settled.authorPayments[2].amountPaise, 1);
+  const undone = await store.saveEntry(fixture.request('undo-author-payment', { paymentId: first.requestId }));
+  assert.equal(owing(undone).amountPaise, 11001);
+  assert.deepEqual(model.summary(undone), model.summary(before));
+  const others = state => model.authorDashboard(state).pairs.filter(entry => entry.first !== 'Tejas' || entry.second !== 'Jaskirat');
+  assert.deepEqual(others(undone), others(before));
+});
+
+test('partial payments reject invalid amounts, stale balances and competing saves', async t => {
+  const fixture = salesFixture(t);
+  const start = await store.saveEntry(fixture.request('batch', { cost: '600' }));
+  const balance = model.authorDashboard(start).pairs[0];
+  for (const invalid of [undefined, null, '50', 0, -1, 0.5, 10000, 10001, Number.MAX_SAFE_INTEGER + 1]) {
+    await assert.rejects(store.saveEntry(partialPayment(fixture, balance, invalid)), { status: 400 });
+  }
+  assert.equal((await store.readLedger()).revision, start.revision);
+  const requests = [1, 55].map(amount => partialPayment(fixture, balance, amount));
+  const result = await Promise.allSettled(requests.map(request => store.saveEntry(request)));
+  assert.equal(result.filter(item => item.status === 'fulfilled').length, 1);
+  assert.equal(result.find(item => item.status === 'rejected').reason.status, 409);
+  await assert.rejects(store.saveEntry(settle(fixture, balance)), { status: 409 });
+  assert.equal((await store.readLedger()).authorPayments.length, 1);
+});
+
+test('partial payment against later-deleted income becomes a refund of only the amount paid', async t => {
+  const fixture = salesFixture(t);
+  const initial = await store.saveEntry(fixture.request('batch', { cost: '600' }));
+  const sale = await store.saveEntry(fixture.request('batch-sale', { batchId: initial.batches[0].id, format: 'Paperback', paidTo: 'Nihira', price: '360' }));
+  const owing = state => pair(model.authorDashboard(state), 'Nihira', 'Jaskirat');
+  await store.saveEntry(partialPayment(fixture, owing(sale), 1234));
+  const deleted = await store.saveEntry(fixture.request('delete-sale', { recordId: sale.sales[0].id, expectedVersion: 0 }));
+  assert.equal(owing(deleted).from, 'Jaskirat');
+  assert.equal(owing(deleted).amountPaise, 1234);
+  assert.equal(owing(deleted).lastPartialPaise, 0);
+});

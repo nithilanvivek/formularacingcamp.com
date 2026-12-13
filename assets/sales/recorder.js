@@ -329,7 +329,7 @@
     for (const entry of rows) {
       const row = element('li', undefined, 'record-row author-transaction');
       const detail = element('div');
-      detail.append(element('strong', `${entry.from} → ${entry.to}`), element('small', entry.label + (entry.adjustment ? ' · Adjustment after a record change' : '')), element('small', `${entry.status} · ${dateLabel(entry.createdAt)}`));
+      detail.append(element('strong', `${entry.from} → ${entry.to}`), element('small', entry.label + (entry.adjustment ? ' · Remaining balance' : '')), element('small', `${entry.status} · ${dateLabel(entry.createdAt)}`));
       if (entry.allocations) {
         const breakdown = element('details', undefined, 'settlement-details');
         breakdown.append(element('summary', 'Included transactions (' + entry.allocations.length + ')'));
@@ -357,14 +357,24 @@
     for (const pair of dashboard.pairs) {
       const row = element('tr'); row.dataset.authorPair = `${pair.first}:${pair.second}`;
       const controls = element('td');
+      const owing = element('td', pair.amountPaise ? `${pair.from} owes ${pair.to}` : 'Settled', pair.amountPaise ? '' : 'positive');
+      if (pair.lastPartialPaise) owing.append(element('small', `Last partial payment · ${model.money(pair.lastPartialPaise)}`, 'hint'));
       if (pair.amountPaise) {
         const button = element('button', 'Mark paid', 'secondary');
         button.type = 'button';
         button.dataset.payPair = row.dataset.authorPair;
         button.setAttribute('aria-label', `Mark paid: ${pair.from} to ${pair.to}, ${model.money(pair.amountPaise)}, full balance`);
         controls.append(button);
+        if (pair.amountPaise > 1) {
+          const partial = element('button', 'Partial payment', 'secondary');
+          partial.type = 'button';
+          partial.dataset.partialPair = row.dataset.authorPair;
+          partial.setAttribute('aria-haspopup', 'dialog');
+          partial.setAttribute('aria-label', `Partial payment: ${pair.from} to ${pair.to}, ${model.money(pair.amountPaise)} outstanding`);
+          controls.append(partial);
+        }
       }
-      row.append(element('td', `${pair.first} / ${pair.second}`), element('td', pair.amountPaise ? `${pair.from} owes ${pair.to}` : 'Settled', pair.amountPaise ? '' : 'positive'), element('td', model.money(pair.amountPaise)), controls);
+      row.append(element('td', `${pair.first} / ${pair.second}`), owing, element('td', model.money(pair.amountPaise)), controls);
       body.append(row);
     }
     table.append(head, body); scroll.append(table); balances.append(scroll);
@@ -376,14 +386,61 @@
   }
   $('author-filters').addEventListener('change', renderAuthorDashboard);
   $('author-status').addEventListener('change', renderAuthorDashboard);
+  const partialDialog = $('partial-dialog'), partialInput = $('partial-amount');
+  let partialPair;
+  function previewPayment() {
+    $('partial-error').textContent = '';
+    partialInput.removeAttribute('aria-invalid');
+    try {
+      const amount = model.parseMoney(partialInput.value, { aggregate: true });
+      if (amount >= partialPair.amountPaise) throw new Error('Enter less than the balance, or choose Mark paid to settle it in full.');
+      $('partial-remaining').textContent = `Remaining after payment · ${model.money(partialPair.amountPaise - amount)}`;
+      return amount;
+    } catch (error) {
+      $('partial-remaining').textContent = '';
+      $('partial-error').textContent = error.message;
+      partialInput.setAttribute('aria-invalid', 'true');
+      return null;
+    }
+  }
+  function focusPair(pair) {
+    // Closing many transactions can move this row far above the viewport.
+    const row = document.querySelector(`[data-author-pair="${pair.first}:${pair.second}"]`);
+    row.tabIndex = -1;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'nearest' });
+  }
+  partialInput.addEventListener('input', previewPayment);
+  $('partial-cancel').addEventListener('click', () => partialDialog.close());
+  partialDialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  $('partial-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy || !pageVerified || !partialDialog.open) return;
+    const paidPaise = previewPayment();
+    if (!paidPaise) { partialInput.focus(); return; }
+    const { from, to, amountPaise } = partialPair;
+    const saved = await persist({ action: 'pay-author-pair-partial', from, to, expectedAmountPaise: amountPaise, paidPaise });
+    if (saved || !pageVerified) partialDialog.close();
+    if (saved) focusPair(partialPair);
+    else $('partial-error').textContent = $('pair-feedback').textContent;
+  });
   document.querySelector('.author-dashboard').addEventListener('click', async event => {
     if (busy || !pageVerified || !ledger) return;
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.dataset.payPair) {
-      const key = button.dataset.payPair;
+    if (button.dataset.payPair || button.dataset.partialPair) {
+      const key = button.dataset.payPair || button.dataset.partialPair;
       const pair = model.authorDashboard(ledger).pairs.find(item => `${item.first}:${item.second}` === key);
       if (!pair?.amountPaise) return;
+      if (button.dataset.partialPair) {
+        partialPair = pair;
+        partialInput.value = '';
+        partialInput.removeAttribute('aria-invalid');
+        $('partial-balance').textContent = `${pair.from} owes ${pair.to} ${model.money(pair.amountPaise)}.`;
+        $('partial-remaining').textContent = $('partial-error').textContent = '';
+        partialDialog.showModal();
+        return;
+      }
       button.textContent = 'Saving…';
       const saved = await persist({ action: 'pay-author-pair', from: pair.from, to: pair.to, expectedAmountPaise: pair.amountPaise });
       if (!saved) {
@@ -391,11 +448,7 @@
         if (pageVerified) $('pair-feedback').scrollIntoView({ block: 'nearest' });
         return;
       }
-      // Closing many transactions can move this row far above the viewport.
-      const row = document.querySelector(`[data-author-pair="${key}"]`);
-      row.tabIndex = -1;
-      row.focus({ preventScroll: true });
-      row.scrollIntoView({ block: 'nearest' });
+      focusPair(pair);
     } else if (button.dataset.authorPay) {
       const entry = model.authorDashboard(ledger).pending.find(entry => entry.id === button.dataset.authorPay);
       if (entry) await persist({ action: 'pay-author-transaction', transactionId: entry.id, expectedAmountPaise: entry.amountPaise, from: entry.from, to: entry.to });
@@ -420,7 +473,7 @@
   }
   function setBusy(value) {
     busy = value;
-    for (const button of document.querySelectorAll('[data-action], #refresh, #export, [data-author-pay], [data-pay-pair], [data-author-undo], [data-fix-author], #author-status, #author-filters input')) button.disabled = value;
+    for (const button of document.querySelectorAll('[data-action], #refresh, #export, .author-dashboard button, #partial-amount, #author-status, #author-filters input')) button.disabled = value;
     for (const field of $('entry-fields').querySelectorAll('input, select, button')) field.disabled = value;
     if ($('editor-date')) $('editor-date').disabled = value || !editorFilters.dateEnabled;
     $('entry-form').setAttribute('aria-busy', String(value));
@@ -523,8 +576,9 @@
     const signature = JSON.stringify(data);
     if (!pending || pending.signature !== signature) pending = { signature, requestId: crypto.randomUUID() };
     data.requestId = pending.requestId;
-    const authorAction = ['pay-author-transaction', 'pay-author-pair', 'undo-author-payment'].includes(data.action);
-    const authorFeedback = data.action === 'pay-author-pair' ? $('pair-feedback') : $('author-feedback');
+    const pairAction = ['pay-author-pair', 'pay-author-pair-partial'].includes(data.action);
+    const authorAction = pairAction || ['pay-author-transaction', 'undo-author-payment'].includes(data.action);
+    const authorFeedback = pairAction ? $('pair-feedback') : $('author-feedback');
     if (authorAction) {
       $('author-feedback').textContent = '';
       $('pair-feedback').textContent = '';
@@ -535,7 +589,7 @@
       pending = null;
       if (data.action === 'delete-sale') { editorSelection = ''; editing = null; }
       renderRecords(); if (!authorAction) renderForm();
-      if (data.action === 'pay-author-pair') authorFeedback.textContent = `Payment recorded. ${data.from} paid ${data.to} ${model.money(data.expectedAmountPaise)}.`;
+      if (pairAction) authorFeedback.textContent = `Payment recorded. ${data.from} paid ${data.to} ${model.money(data.paidPaise ?? data.expectedAmountPaise)}.`;
       else if (authorAction) authorFeedback.textContent = data.action === 'pay-author-transaction' ? 'Payment recorded. Owing balances updated.' : 'Payment marked unpaid. Owing balances updated.';
       $('feedback').textContent = authorAction ? authorFeedback.textContent : data.action === 'batch' ? 'Batch saved. You can now select it for a batch sale.' : data.action === 'delete-sale' ? 'Sale deleted. Your totals have been updated.' : data.action.startsWith('edit-') ? 'Changes saved. Your totals have been updated.' : data.action === 'extra-cost' ? 'Extra cost saved. Your totals have been updated.' : 'Sale saved. Your totals have been updated.';
       return true;

@@ -104,3 +104,19 @@ test('author export includes payment history, net formulas and missing attributi
   assert.match(exported['xl/worksheets/sheet8.xml'], /recipient/);
   assert.match(exported['xl/worksheets/sheet8.xml'], /Order 0001/);
 });
+
+test('a partial payment exports the amount paid and only the outstanding remainder in author balances', async t => {
+  const { salesFixture } = require('./helpers/sales-fixture');
+  const store = require('../lib/sales-store');
+  const fixture = salesFixture(t);
+  await store.saveEntry(fixture.request('batch', { cost: '600' }));
+  const paid = await store.saveEntry(fixture.request('pay-author-pair-partial', {
+    from: 'Jaskirat', to: 'Tejas', expectedAmountPaise: 10000, paidPaise: 2512
+  }));
+  const exported = files(workbook.build(store.publicLedger(paid)));
+  const transactions = exported['xl/worksheets/sheet6.xml'];
+  assert.match(transactions, /Partial payment/);
+  assert.match(transactions, /<c r="F7" s="2"><v>25\.12<\/v>/);
+  assert.match(transactions, /<c r="K8" s="2"><v>25\.12<\/v>/);
+  assert.match(exported['xl/worksheets/sheet7.xml'], /<c r="C2" s="2"><f>SUMIFS.+?<\/f><v>-74\.88<\/v>/);
+});

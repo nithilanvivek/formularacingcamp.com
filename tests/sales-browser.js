@@ -331,6 +331,44 @@ test('sales recorder persists creation, record editing and sale deletion and upd
     assert.equal(await evaluate(`${pairRow}.textContent`), beforePair);
     await change('author-status', 'pending');
     await checkAuthorTransactions(accounting.PEOPLE);
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+    const openPartial = () => evaluate(`${pairRow}.querySelector('[data-partial-pair]').click()`);
+    const submitPartial = () => evaluate(`document.querySelector('#partial-form').requestSubmit()`);
+    await openPartial();
+    assert.equal(await evaluate(`document.activeElement.id`), 'partial-amount');
+    assert.match(await evaluate(`document.querySelector('#partial-balance').textContent`), /Tejas owes Nihira ₹23\.34/);
+    await evaluate(`document.querySelector('#partial-cancel').click()`);
+    assert.equal(await evaluate(`document.querySelector('#partial-dialog').open`), false);
+    await openPartial();
+    for (const amount of ['', '0', '-1', '1.234', '23.34', '24']) {
+      await fill({ 'partial-amount': amount });
+      await submitPartial();
+      assert.equal(await evaluate(`document.querySelector('#partial-amount').getAttribute('aria-invalid')`), 'true');
+      assert.equal(JSON.parse(fixture.raw).revision, 17);
+    }
+    await fill({ 'partial-amount': '10.25' });
+    assert.match(await evaluate(`document.querySelector('#partial-remaining').textContent`), /₹13\.09/);
+    assert.ok(await evaluate(`document.querySelector('#partial-dialog').scrollWidth<=document.querySelector('#partial-dialog').clientWidth`));
+    await cdp.send('Page.captureScreenshot', { format: 'png' }).then(result => fs.writeFileSync(path.join(output, 'partial-payment.png'), Buffer.from(result.data, 'base64')));
+    fixture.offline = true;
+    await submitPartial();
+    await until(`document.querySelector('#partial-error').textContent.includes('unavailable')`);
+    assert.equal(await evaluate(`document.querySelector('#partial-amount').value`), '10.25');
+    fixture.offline = false;
+    await submitPartial();
+    await until(`!document.querySelector('#partial-dialog').open`);
+    assert.match(await evaluate(`document.querySelector('#pair-feedback').textContent`), /paid Nihira ₹10\.25/);
+    await navigate();
+    assert.equal(await evaluate(`${pairRow}.querySelector('small').textContent`), 'Last partial payment · ₹10.25');
+    assert.equal(await evaluate(`${pairRow}.cells[2].textContent`), '₹13.09');
+    assert.equal(await evaluate(`document.querySelector('#total-profit').textContent`), profitBefore);
+    await change('author-status', 'paid');
+    await checkAuthorTransactions(accounting.PEOPLE, 'paid');
+    await evaluate(`document.querySelector('#author-transactions li:has(.settlement-details) [data-author-undo]').click()`);
+    await until(`document.querySelector('#author-feedback').textContent.startsWith('Payment marked unpaid')`);
+    assert.equal(await evaluate(`${pairRow}.textContent`), beforePair);
+    await change('author-status', 'pending');
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
     await choose('editor');
     await change('editor-type', 'extra-cost');
     await change('editor-record', 'extra-cost:' + purchase.id);
@@ -345,7 +383,7 @@ test('sales recorder persists creation, record editing and sale deletion and upd
         await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: true });
         await choose(action);
         assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth`), true, action + ' mobile overflow');
-        assert.ok(await evaluate(`Array.from(document.querySelectorAll('[data-pay-pair]')).every(button=>button.getBoundingClientRect().right<=innerWidth)`), 'Pair payment buttons must fit on mobile');
+        assert.ok(await evaluate(`Array.from(document.querySelectorAll('[data-pay-pair], [data-partial-pair]')).every(button=>button.getBoundingClientRect().right<=innerWidth)`), 'Pair payment buttons must fit on mobile');
       }
     }
     await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');

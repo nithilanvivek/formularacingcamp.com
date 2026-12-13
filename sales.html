@@ -73,9 +73,24 @@
       <p id="author-feedback" role="status" aria-live="polite"></p>
       <div id="author-transactions"></div>
       <div class="section-title"><h2>Total owing · 15 author pairs</h2></div>
-      <p class="field-note">After the amount shown has been paid, select <strong>Mark paid</strong> to settle all outstanding transactions between those two authors, including any hidden by filters. To undo a settlement, choose <strong>Paid only</strong> above and mark the payment unpaid. Settlements do not change sales profit.</p>
+      <p class="field-note">Choose <strong>Partial payment</strong> to enter the amount paid, or <strong>Mark paid</strong> to settle the full balance. Balances include transactions hidden by filters. To undo a payment, choose <strong>Paid only</strong> above and mark it unpaid. Payments do not change sales profit.</p>
       <p id="pair-feedback" role="status"></p>
       <div id="author-balances"></div>
+      <dialog id="partial-dialog" aria-labelledby="partial-title" aria-describedby="partial-balance">
+        <form id="partial-form" novalidate>
+          <h2 id="partial-title">Partial payment</h2>
+          <p id="partial-balance"></p>
+          <label for="partial-amount">Amount paid (INR)</label>
+          <div class="money"><span aria-hidden="true">₹</span><input id="partial-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="partial-remaining partial-error" required autofocus></div>
+          <p id="partial-remaining" role="status"></p>
+          <p class="field-note">This payment covers the oldest debts between these two authors first.</p>
+          <p id="partial-error" class="error" role="alert"></p>
+          <div class="record-tools">
+            <button type="button" class="secondary" id="partial-cancel">Cancel</button>
+            <button type="submit" class="primary">Save payment</button>
+          </div>
+        </form>
+      </dialog>
     </section>
     <section class="ledger" aria-labelledby="ledger-title">
       <div class="section-title"><span class="step">03</span><h2 id="ledger-title">Your records</h2><span id="storage-label" class="local"></span></div>

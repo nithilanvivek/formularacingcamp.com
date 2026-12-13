@@ -12,12 +12,14 @@
   }
 
   // Store amounts as integer paise so decimal additions remain exact.
-  function parseMoney(value) {
-    if (typeof value !== 'string' || !/^\d{1,7}(?:\.\d{1,2})?$/.test(value.trim())) {
+  function parseMoney(value, { aggregate = false } = {}) {
+    const format = aggregate ? /^\d{1,14}(?:\.\d{1,2})?$/ : /^\d{1,7}(?:\.\d{1,2})?$/;
+    if (typeof value !== 'string' || !format.test(value.trim())) {
       throw new Error('Enter an INR amount with up to two decimal places, such as 349.50.');
     }
     const [rupees, decimals = ''] = value.trim().split('.');
     const paise = Number(rupees) * 100 + Number(decimals.padEnd(2, '0'));
+    if (!Number.isSafeInteger(paise)) throw new Error('This amount exceeds the supported total.');
     if (paise <= 0) throw new Error('Enter an amount greater than ₹0.00.');
     return paise;
   }
@@ -106,8 +108,13 @@
     for (const batch of ledger.batches) split('batch', batch, batch.costPaise, batch.paidBy, false, `Batch ${String(batch.number).padStart(3, '0')} · Books ordered`);
     for (const cost of ledger.extraCosts || []) split('extra-cost', cost, cost.costPaise, cost.paidBy, false, `Extra cost · ${cost.description}`);
     for (const sale of ledger.sales.filter(sale => sale.status === 'active')) split('sale', sale, saleTotal(sale), sale.paidTo, true, `Order ${String(sale.number).padStart(4, '0')} · Sales income`);
+    const lastPairPayments = new Map();
     for (const payment of ledger.authorPayments || []) {
       if (payment.voidedAt) continue;
+      if (payment.kind === 'pair') {
+        const key = [payment.from, payment.to].sort().join(':');
+        lastPairPayments.set(key, payment);
+      }
       // A pair payment transfers only the net, but closes each source in its own direction.
       for (const part of payment.allocations || [payment]) {
         const { transactionId, kind, sourceId, label, basisFrom, basisTo } = part;
@@ -128,7 +135,10 @@
         const entries = pairTransactions(pending, first, second);
         const netPaise = entries.reduce((sum, entry) => entry.from === first ? sum + entry.amountPaise : sum - entry.amountPaise, 0);
         if (!Number.isSafeInteger(netPaise)) throw new Error('Author balances exceed the recorder’s supported total.');
-        pairs.push({ first, second, from: netPaise < 0 ? second : first, to: netPaise < 0 ? first : second, amountPaise: Math.abs(netPaise) });
+        const from = netPaise < 0 ? second : first, to = from === first ? second : first;
+        const last = lastPairPayments.get([first, second].sort().join(':'));
+        const lastPartialPaise = netPaise && last?.partial && last.from === from ? last.amountPaise : 0;
+        pairs.push({ first, second, from, to, amountPaise: Math.abs(netPaise), lastPartialPaise });
       }
     });
     return { pending, payments: ledger.authorPayments || [], pairs, unattributed };

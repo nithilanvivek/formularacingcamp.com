@@ -27,3 +27,19 @@
   .author-balance-table td:nth-child(3){grid-column:1;text-align:left;font-size:14px;font-weight:600}
   .author-balance-table td:last-child{grid-column:2;grid-row:1/4}
 }
+.author-balance-table .secondary+.secondary{margin-left:8px}
+#partial-dialog{width:min(390px,calc(100% - 32px));padding:24px;border:1px solid var(--line);border-radius:16px;color:var(--ink)}
+#partial-dialog::backdrop{background:#101b3866}
+#partial-balance{font-size:14px;line-height:1.5}
+#partial-remaining{font-size:13px;color:var(--blue);font-weight:600}
+#partial-dialog .primary{width:auto;margin:0;text-align:center}
+#partial-dialog #partial-amount{padding-left:34px;font-size:16px}
+@media(max-width:720px){
+  .author-balance-table .secondary{display:block;padding:10px;margin-left:auto}
+  .author-balance-table .secondary+.secondary{margin:6px 0 0 auto}
+}
+@media(max-width:360px){
+  .author-balance-table tbody td:last-child{grid-column:1/-1;grid-row:auto;display:flex;flex-wrap:wrap;gap:6px}
+  .author-balance-table .secondary,.author-balance-table .secondary+.secondary{margin:0;flex:1;padding:10px 6px}
+  #partial-dialog{padding:18px}
+}
