@@ -98,3 +98,91 @@ test('stale and concurrent paid markers cannot settle the same obligation twice 
   assert.equal((await store.readLedger()).authorPayments.length, 2);
   assert.equal(model.authorDashboard(await store.readLedger()).pending.length, 3);
 });
+
+function settle(fixture, balance) {
+  return fixture.request('pay-author-pair', { from: balance.from, to: balance.to, expectedAmountPaise: balance.amountPaise });
+}
+
+test('a pair settlement records only the net, closes both directions and can be reversed as one payment', async t => {
+  const fixture = salesFixture(t);
+  const batch = await store.saveEntry(fixture.request('batch', { cost: '600' }));
+  const previous = model.authorDashboard(batch).pending.find(entry => entry.from === 'Nihira');
+  await store.saveEntry(pay(fixture, previous));
+  await store.saveEntry(fixture.request('extra-cost', { description: 'Delivery', paidBy: 'Nihira', cost: '180' }));
+  const before = await store.saveEntry(fixture.request('batch-sale', { batchId: batch.batches[0].id, format: 'Paperback', paidTo: 'Nihira', price: '420.01' }));
+  const dashboard = model.authorDashboard(before);
+  const balance = pair(dashboard, 'Nihira', 'Tejas');
+  assert.equal(balance.from, 'Nihira');
+  assert.equal(balance.amountPaise, 4001);
+  const request = settle(fixture, balance);
+  const paid = await store.saveEntry(request);
+  const after = model.authorDashboard(store.publicLedger(await store.readLedger()));
+  assert.equal(paid.revision, before.revision + 1);
+  assert.deepEqual(model.summary(paid), model.summary(before));
+  assert.equal(after.payments.length, 2);
+  const payment = after.payments[1];
+  assert.equal(payment.id, request.requestId);
+  assert.equal(payment.amountPaise, 4001);
+  assert.deepEqual(payment.allocations.map(part => [part.kind, part.from, part.amountPaise]), [['extra-cost', 'Tejas', 3000], ['sale', 'Nihira', 7001]]);
+  assert.equal(pair(after, 'Nihira', 'Tejas').amountPaise, 0);
+  assert.deepEqual(after.pending, dashboard.pending.filter(entry => !payment.allocations.some(part => part.transactionId === entry.id)));
+  assert.equal((await store.saveEntry(request)).revision, paid.revision);
+  await assert.rejects(store.saveEntry(settle(fixture, balance)), { status: 409 });
+  const undone = await store.saveEntry(fixture.request('undo-author-payment', { paymentId: payment.id }));
+  assert.deepEqual(model.authorDashboard(undone).pending, dashboard.pending);
+  assert.deepEqual(undone.authorPayments[0], before.authorPayments[0]);
+  assert.ok((await store.saveEntry(request)).authorPayments[1].voidedAt);
+});
+
+test('new obligations, edits and refunds after a pair settlement affect only the remaining difference', async t => {
+  const fixture = salesFixture(t);
+  const initial = await store.saveEntry(fixture.request('batch', { cost: '600' }));
+  const batchId = initial.batches[0].id;
+  const owing = state => pair(model.authorDashboard(state), 'Tejas', 'Jaskirat');
+  await store.saveEntry(settle(fixture, owing(initial)));
+  const edited = await store.saveEntry(fixture.request('edit-batch', { recordId: batchId, expectedVersion: 0, cost: '480' }));
+  assert.equal(owing(edited).from, 'Tejas');
+  assert.equal(owing(edited).amountPaise, 2000);
+  const sale = await store.saveEntry(fixture.request('batch-sale', { batchId, format: 'Paperback', paidTo: 'Jaskirat', price: '360' }));
+  assert.equal(owing(sale).amountPaise, 4000);
+  const settled = await store.saveEntry(settle(fixture, owing(sale)));
+  assert.equal(owing(settled).amountPaise, 0);
+  const deleted = await store.saveEntry(fixture.request('delete-sale', { recordId: sale.sales[0].id, expectedVersion: 0 }));
+  assert.equal(owing(deleted).from, 'Tejas');
+  assert.equal(owing(deleted).amountPaise, 6000);
+  assert.deepEqual(deleted.authorPayments, settled.authorPayments);
+});
+
+test('pair settlements reject invalid, stale and duplicate requests while independent pairs can settle concurrently', async t => {
+  const fixture = salesFixture(t);
+  const initial = await store.saveEntry(fixture.request('batch', { cost: '600' }));
+  const dashboard = model.authorDashboard(initial);
+  const [first, second] = dashboard.pairs;
+  const request = settle(fixture, first);
+  for (const fields of [{ from: first.to, to: first.from }, { from: 'Unknown' }, { expectedAmountPaise: 999 }, { from: 'Nihira', to: 'Shaurya', expectedAmountPaise: 0 }]) {
+    await assert.rejects(store.saveEntry({ ...request, ...fields }), { status: 409 });
+  }
+  const results = await Promise.allSettled([request, settle(fixture, first), settle(fixture, second)].map(body => store.saveEntry(body)));
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 2);
+  const final = model.authorDashboard(await store.readLedger());
+  assert.equal(final.payments.length, 2);
+  assert.equal(final.pending.length, 3);
+  const stale = settle(fixture, final.pairs[2]);
+  await store.saveEntry(fixture.request('extra-cost', { description: 'Delivery', cost: '120' }));
+  await assert.rejects(store.saveEntry(stale), { status: 409 });
+});
+
+test('all 15 pairs can be settled independently', async t => {
+  const fixture = salesFixture(t);
+  let ledger;
+  for (const [index, paidBy] of model.PEOPLE.entries()) {
+    ledger = await store.saveEntry(fixture.request('extra-cost', { description: 'Delivery', paidBy, cost: String(60 * (index + 1)) }));
+  }
+  for (const balance of model.authorDashboard(ledger).pairs) {
+    ledger = await store.saveEntry(settle(fixture, balance));
+  }
+  const dashboard = model.authorDashboard(ledger);
+  assert.equal(dashboard.payments.length, 15);
+  assert.equal(dashboard.pending.length, 0);
+  assert.ok(dashboard.pairs.every(item => item.amountPaise === 0));
+});

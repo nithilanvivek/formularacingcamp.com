@@ -85,6 +85,10 @@
     return { salesPaise, costsPaise, batchCostsPaise, extraCostsPaise, profitPaise: salesPaise - costsPaise, booksSold: active.reduce((sum, sale) => sum + quantity(sale), 0), batchProfits };
   }
 
+  function pairTransactions(pending, first, second) {
+    return pending.filter(entry => (entry.from === first && entry.to === second) || (entry.from === second && entry.to === first));
+  }
+
   // Split every cash flow once. Distribute leftover paise in the fixed author order.
   function authorDashboard(ledger) {
     const targets = new Map(), unattributed = [];
@@ -104,9 +108,13 @@
     for (const sale of ledger.sales.filter(sale => sale.status === 'active')) split('sale', sale, saleTotal(sale), sale.paidTo, true, `Order ${String(sale.number).padStart(4, '0')} · Sales income`);
     for (const payment of ledger.authorPayments || []) {
       if (payment.voidedAt) continue;
-      if (!targets.has(payment.transactionId)) targets.set(payment.transactionId, { id: payment.transactionId, kind: payment.kind, sourceId: payment.sourceId, label: payment.label, basisFrom: payment.basisFrom, basisTo: payment.basisTo, targetPaise: 0, settledPaise: 0, createdAt: payment.createdAt });
-      const target = targets.get(payment.transactionId);
-      target.settledPaise += payment.from === target.basisFrom ? payment.amountPaise : -payment.amountPaise;
+      // A pair payment transfers only the net, but closes each source in its own direction.
+      for (const part of payment.allocations || [payment]) {
+        const { transactionId, kind, sourceId, label, basisFrom, basisTo } = part;
+        if (!targets.has(transactionId)) targets.set(transactionId, { id: transactionId, kind, sourceId, label, basisFrom, basisTo, targetPaise: 0, settledPaise: 0, createdAt: payment.createdAt });
+        const target = targets.get(transactionId);
+        target.settledPaise += part.from === target.basisFrom ? part.amountPaise : -part.amountPaise;
+      }
     }
     const pending = [];
     for (const target of targets.values()) {
@@ -117,7 +125,8 @@
     const pairs = [];
     PEOPLE.forEach((first, index) => {
       for (const second of PEOPLE.slice(index + 1)) {
-        const netPaise = pending.reduce((sum, entry) => entry.from === first && entry.to === second ? sum + entry.amountPaise : entry.from === second && entry.to === first ? sum - entry.amountPaise : sum, 0);
+        const entries = pairTransactions(pending, first, second);
+        const netPaise = entries.reduce((sum, entry) => entry.from === first ? sum + entry.amountPaise : sum - entry.amountPaise, 0);
         if (!Number.isSafeInteger(netPaise)) throw new Error('Author balances exceed the recorder’s supported total.');
         pairs.push({ first, second, from: netPaise < 0 ? second : first, to: netPaise < 0 ? first : second, amountPaise: Math.abs(netPaise) });
       }
@@ -138,5 +147,5 @@
     return true;
   }
 
-  return { PEOPLE, person, parseMoney, parseQuantity, quantity, saleTotal, money, createBatch, createBatchSale, createOnlineSale, createExtraCost, summary, authorDashboard, localDay, matchesFilters };
+  return { PEOPLE, person, parseMoney, parseQuantity, quantity, saleTotal, money, createBatch, createBatchSale, createOnlineSale, createExtraCost, summary, authorDashboard, pairTransactions, localDay, matchesFilters };
 });
